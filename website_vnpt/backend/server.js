@@ -21,6 +21,7 @@ const allowedOrigins = [
   'http://localhost:3000',
   'http://localhost:8080',
   'https://vnpt-web.infinityfree.io',
+  'http://vnpt-web.infinityfree.io',
   'https://vnpt-internweb.onrender.com',
 ];
 if (process.env.CORS_ALLOWED_ORIGINS) {
