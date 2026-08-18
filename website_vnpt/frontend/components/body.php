@@ -304,8 +304,8 @@ function getDynamicProductUI($product) {
     }
 
     // Bóc tách tính năng nổi bật từ CSDL (Loại bỏ triệt để thẻ HTML)
-    $rawSource = !empty($product['mo_ta_ngan']) ? $product['mo_ta_ngan'] : $product['mo_ta_chi_tiet'];
-    $cleanTextSource = strip_tags(str_replace(['<th', '<td', '<br', '<p', '</tr>', '</div>'], ["\n", "\n", "\n", "\n", "\n", "\n"], $rawSource));
+    $rawSource = !empty($product['mo_ta_ngan']) ? (string)$product['mo_ta_ngan'] : (!empty($product['mo_ta_chi_tiet']) ? (string)$product['mo_ta_chi_tiet'] : '');
+    $cleanTextSource = strip_tags(str_replace(['<th', '<td', '<br', '<p', '</tr>', '</div>'], ["\n", "\n", "\n", "\n", "\n", "\n"], (string)$rawSource));
     
     $feats = [];
     $fullFeats = [];

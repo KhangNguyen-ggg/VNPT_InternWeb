@@ -1520,7 +1520,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible,
 .auth-modal {
   position: fixed;
   inset: 0;
-  z-index: 99999;
+  z-index: 999999 !important;
   display: flex !important;
   align-items: center !important;
   justify-content: center !important;
@@ -1537,6 +1537,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible,
   opacity: 1 !important;
   visibility: visible !important;
   pointer-events: auto !important;
+  z-index: 999999 !important;
 }
 .auth-modal-inner {
   background: var(--paper);

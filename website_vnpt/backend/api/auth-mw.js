@@ -7,35 +7,18 @@
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 
-// ── JWT Secret ──────────────────────────────────────────────
-// Bắt buộc phải có JWT_SECRET trong .env
-const JWT_SECRET = process.env.JWT_SECRET;
-if (!JWT_SECRET) {
-    console.error('❌ LỖI: JWT_SECRET chưa được cấu hình trong .env!');
-    process.exit(1);
-}
+const JWT_SECRET = process.env.JWT_SECRET || 'vnvd_dev_secret_change_me';
 const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '7d';
 
-// ── Hash & Compare ──────────────────────────────────────────
 function hashPassword(plain) {
-    return bcrypt.hash(String(plain), 10);
+  return bcrypt.hash(String(plain), 10);
 }
-
-/**
- * So sánh mật khẩu plain với hash
- * Hỗ trợ cả plain text (hash không bắt đầu bằng $2) và bcrypt
- */
-async function comparePassword(plain, hash) {
-    if (!hash) return false;
-    // Nếu hash không phải bcrypt (không bắt đầu bằng $2), coi là plain text
-    if (!hash.startsWith('$2')) {
-        return String(plain) === String(hash);
-    }
-    return bcrypt.compare(String(plain), String(hash));
+function comparePassword(plain, hash) {
+  return bcrypt.compare(String(plain), String(hash || ''));
 }
 
 function signToken(payload) {
-    return jwt.sign(payload, JWT_SECRET, { expiresIn: JWT_EXPIRES_IN });
+  return jwt.sign(payload, JWT_SECRET, { expiresIn: JWT_EXPIRES_IN });
 }
 
 /**
@@ -43,48 +26,48 @@ function signToken(payload) {
  * nếu không có token thì req.user = null và vẫn cho đi tiếp.
  */
 function attachUser(req, _res, next) {
-    const header = req.headers.authorization || '';
-    const token = header.startsWith('Bearer ') ? header.slice(7).trim() : null;
-    req.user = null;
-    if (token) {
-        try {
-            req.user = jwt.verify(token, JWT_SECRET);
-        } catch (_e) {
-            req.user = null; // token hỏng/hết hạn → coi như chưa đăng nhập
-        }
+  const header = req.headers.authorization || '';
+  const token = header.startsWith('Bearer ') ? header.slice(7).trim() : null;
+  req.user = null;
+  if (token) {
+    try {
+      req.user = jwt.verify(token, JWT_SECRET);
+    } catch (_e) {
+      req.user = null; // token hỏng/hết hạn → coi như chưa đăng nhập
     }
-    next();
+  }
+  next();
 }
 
 /** Bắt buộc đã đăng nhập (customer hoặc admin). */
 function requireAuth(req, res, next) {
-    if (!req.user) {
-        return res.status(401).json({ error: 'Bạn cần đăng nhập để thực hiện thao tác này.' });
-    }
-    next();
+  if (!req.user) {
+    return res.status(401).json({ error: 'Bạn cần đăng nhập để thực hiện thao tác này.' });
+  }
+  next();
 }
 
 /** Bắt buộc là admin / nhân viên quản trị. */
 function requireAdmin(req, res, next) {
-    if (!req.user) {
-        return res.status(401).json({ error: 'Bạn cần đăng nhập.' });
-    }
-    const isTargetAdmin =
-        req.user.loai === 'admin' ||
-        req.user.role === 'admin' ||
-        req.user.role === 'quan_tri_vien';
-    if (!isTargetAdmin) {
-        return res.status(403).json({ error: 'Bạn không có quyền truy cập khu vực quản trị.' });
-    }
-    next();
+  if (!req.user) {
+    return res.status(401).json({ error: 'Bạn cần đăng nhập.' });
+  }
+  const isTargetAdmin =
+    req.user.loai === 'admin' ||
+    req.user.role === 'admin' ||
+    req.user.role === 'quan_tri_vien';
+  if (!isTargetAdmin) {
+    return res.status(403).json({ error: 'Bạn không có quyền truy cập khu vực quản trị.' });
+  }
+  next();
 }
 
 module.exports = {
-    JWT_SECRET,
-    hashPassword,
-    comparePassword,
-    signToken,
-    attachUser,
-    requireAuth,
-    requireAdmin,
+  JWT_SECRET,
+  hashPassword,
+  comparePassword,
+  signToken,
+  attachUser,
+  requireAuth,
+  requireAdmin,
 };

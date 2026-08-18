@@ -19,10 +19,11 @@ document.addEventListener('DOMContentLoaded', function () {
         searchToggleBtn.addEventListener('click', function (e) {
             e.preventDefault();
             e.stopPropagation();
-            const isHidden = liveSearchBox.style.display === 'none';
-            liveSearchBox.style.display = isHidden ? 'block' : 'none';
+            const currentDisp = liveSearchBox ? (liveSearchBox.style.display || getComputedStyle(liveSearchBox).display) : 'none';
+            const isHidden = currentDisp === 'none';
+            if (liveSearchBox) liveSearchBox.style.display = isHidden ? 'block' : 'none';
             document.body.classList.toggle('search-active', isHidden);
-            if (isHidden) liveSearchInput.focus();
+            if (isHidden && liveSearchInput) liveSearchInput.focus();
         });
     }
 

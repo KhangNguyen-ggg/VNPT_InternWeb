@@ -316,8 +316,6 @@ require_once __DIR__ . '/header.php';
                                     <td class="text-center">
                                         <div class="d-inline-flex align-items-center gap-1">
                                             <button type="button" class="btn btn-sm btn-outline-primary btn-read-customer-noti px-2 py-1"
-                                                    data-bs-toggle="modal" 
-                                                    data-bs-target="#custNotiViewModal"
                                                     data-id="<?= $n['id'] ?>"
                                                     data-recipient="<?= htmlspecialchars($n['khach_hang_ten']) ?>"
                                                     data-title="<?= htmlspecialchars($n['tieu_de']) ?>"
@@ -440,8 +438,6 @@ require_once __DIR__ . '/header.php';
                                     <td class="small text-muted font-monospace"><?= date('d/m/Y H:i', strtotime($rn['ngay_tao'])) ?></td>
                                     <td class="text-center">
                                         <button type="button" class="btn btn-sm btn-outline-primary btn-read-noti px-2 py-1" 
-                                                data-bs-toggle="modal" 
-                                                data-bs-target="#notiViewModal"
                                                 data-id="<?= $rn['id'] ?>"
                                                 data-recipient="<?= htmlspecialchars($rn['nguoi_gui_ten']) ?>"
                                                 data-title="<?= htmlspecialchars($rn['tieu_de']) ?>"
@@ -507,8 +503,6 @@ require_once __DIR__ . '/header.php';
                                     <td class="text-center">
                                         <div class="d-inline-flex align-items-center gap-1">
                                             <button type="button" class="btn btn-sm btn-outline-primary btn-read-noti px-2 py-1" 
-                                                    data-bs-toggle="modal" 
-                                                    data-bs-target="#notiViewModal"
                                                     data-id="<?= $sn['id'] ?>"
                                                     data-recipient="<?= htmlspecialchars($sn['nhan_vien_ten']) ?>"
                                                     data-title="<?= htmlspecialchars($sn['tieu_de']) ?>"
@@ -531,6 +525,9 @@ require_once __DIR__ . '/header.php';
                             <?php endforeach; endif; ?>
                             </tbody>
                         </table>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
 </div>
@@ -629,51 +626,76 @@ require_once __DIR__ . '/header.php';
 
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-    // 1. Modal xem chi tiết Thông báo Nội bộ Nhân viên
-    const readButtons = document.querySelectorAll('.btn-read-noti');
-    readButtons.forEach(btn => {
-        btn.addEventListener('click', function() {
-            const id = this.getAttribute('data-id');
-            const recipient = this.getAttribute('data-recipient');
-            const title = this.getAttribute('data-title');
-            const content = this.getAttribute('data-content');
-            const time = this.getAttribute('data-time');
+    // Sử dụng Event Delegation giúp nút "Xem" hoạt động 100% mọi lúc
+    document.addEventListener('click', function(e) {
+        // 1. Xem chi tiết Thông báo Nội bộ Nhân viên
+        const btnEmp = e.target.closest('.btn-read-noti');
+        if (btnEmp) {
+            e.preventDefault();
+            const id = btnEmp.getAttribute('data-id');
+            const recipient = btnEmp.getAttribute('data-recipient');
+            const title = btnEmp.getAttribute('data-title');
+            const content = btnEmp.getAttribute('data-content');
+            const time = btnEmp.getAttribute('data-time');
 
-            document.getElementById('modalNotiId').textContent = '#' + id;
-            document.getElementById('modalNotiInputId').value = id;
-            document.getElementById('modalNotiRecipient').textContent = recipient;
-            document.getElementById('modalNotiTitle').textContent = title;
-            document.getElementById('modalNotiContent').textContent = content || '(Không có nội dung chi tiết)';
-            document.getElementById('modalNotiTime').textContent = time;
+            if (document.getElementById('modalNotiId')) document.getElementById('modalNotiId').textContent = '#' + id;
+            if (document.getElementById('modalNotiInputId')) document.getElementById('modalNotiInputId').value = id;
+            if (document.getElementById('modalNotiRecipient')) document.getElementById('modalNotiRecipient').textContent = recipient;
+            if (document.getElementById('modalNotiTitle')) document.getElementById('modalNotiTitle').textContent = title;
+            if (document.getElementById('modalNotiContent')) document.getElementById('modalNotiContent').textContent = content || '(Không có nội dung chi tiết)';
+            if (document.getElementById('modalNotiTime')) document.getElementById('modalNotiTime').textContent = time;
 
             fetch('notifications.php?read_id=' + id);
-        });
-    });
 
-    // 2. Modal xem chi tiết Thông báo Khách hàng
-    const custReadButtons = document.querySelectorAll('.btn-read-customer-noti');
-    custReadButtons.forEach(btn => {
-        btn.addEventListener('click', function() {
-            const id = this.getAttribute('data-id');
-            const recipient = this.getAttribute('data-recipient');
-            const title = this.getAttribute('data-title');
-            const type = this.getAttribute('data-type');
-            const typeColor = this.getAttribute('data-type-color') || 'primary';
-            const content = this.getAttribute('data-content');
-            const time = this.getAttribute('data-time');
+            const modalEl = document.getElementById('notiViewModal');
+            if (modalEl) {
+                if (window.bootstrap && window.bootstrap.Modal) {
+                    let modalObj = bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl);
+                    modalObj.show();
+                } else {
+                    modalEl.classList.add('show');
+                    modalEl.style.display = 'block';
+                }
+            }
+            return;
+        }
 
-            document.getElementById('modalCustNotiId').textContent = '#' + id;
-            document.getElementById('modalCustNotiRecipient').textContent = recipient;
-            document.getElementById('modalCustNotiTitle').textContent = title;
-            document.getElementById('modalCustNotiContent').textContent = content || '(Không có nội dung chi tiết)';
-            document.getElementById('modalCustNotiTime').textContent = time;
+        // 2. Xem chi tiết Thông báo Khách hàng
+        const btnCust = e.target.closest('.btn-read-customer-noti');
+        if (btnCust) {
+            e.preventDefault();
+            const id = btnCust.getAttribute('data-id');
+            const recipient = btnCust.getAttribute('data-recipient');
+            const title = btnCust.getAttribute('data-title');
+            const type = btnCust.getAttribute('data-type');
+            const typeColor = btnCust.getAttribute('data-type-color') || 'primary';
+            const content = btnCust.getAttribute('data-content');
+            const time = btnCust.getAttribute('data-time');
+
+            if (document.getElementById('modalCustNotiId')) document.getElementById('modalCustNotiId').textContent = '#' + id;
+            if (document.getElementById('modalCustNotiRecipient')) document.getElementById('modalCustNotiRecipient').textContent = recipient;
+            if (document.getElementById('modalCustNotiTitle')) document.getElementById('modalCustNotiTitle').textContent = title;
+            if (document.getElementById('modalCustNotiContent')) document.getElementById('modalCustNotiContent').textContent = content || '(Không có nội dung chi tiết)';
+            if (document.getElementById('modalCustNotiTime')) document.getElementById('modalCustNotiTime').textContent = time;
 
             const badgeType = document.getElementById('modalCustNotiType');
             if (badgeType) {
                 badgeType.textContent = type;
                 badgeType.className = 'badge bg-' + typeColor;
             }
-        });
+
+            const modalEl = document.getElementById('custNotiViewModal');
+            if (modalEl) {
+                if (window.bootstrap && window.bootstrap.Modal) {
+                    let modalObj = bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl);
+                    modalObj.show();
+                } else {
+                    modalEl.classList.add('show');
+                    modalEl.style.display = 'block';
+                }
+            }
+            return;
+        }
     });
 });
 </script>

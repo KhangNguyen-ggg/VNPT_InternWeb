@@ -7,57 +7,6 @@
  *   logActivity($pdo, 'Đã thêm nhân viên mới: Nguyễn Văn A');
  */
 
-// ─── CSRF Token helpers ──────────────────────────────────────
-
-/**
- * Tạo và lưu CSRF token vào session
- * @return string
- */
-function generateCsrfToken(): string {
-    if (empty($_SESSION['csrf_token']) || empty($_SESSION['csrf_token_time']) 
-        || (time() - $_SESSION['csrf_token_time']) > 1800) {
-        $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
-        $_SESSION['csrf_token_time'] = time();
-    }
-    return $_SESSION['csrf_token'];
-}
-
-/**
- * Lấy CSRF token hiện tại (không tạo mới)
- * @return string|null
- */
-function getCsrfToken(): ?string {
-    return $_SESSION['csrf_token'] ?? null;
-}
-
-/**
- * Kiểm tra CSRF token hợp lệ (có thời gian sống 30 phút)
- * @param string $token
- * @return bool
- */
-function verifyCsrfToken(string $token): bool {
-    if (empty($_SESSION['csrf_token']) || empty($_SESSION['csrf_token_time'])) {
-        return false;
-    }
-    if ((time() - $_SESSION['csrf_token_time']) > 1800) {
-        // Token hết hạn
-        unset($_SESSION['csrf_token']);
-        unset($_SESSION['csrf_token_time']);
-        return false;
-    }
-    return hash_equals($_SESSION['csrf_token'], $token);
-}
-
-/**
- * Render input ẩn chứa CSRF token cho form
- * @return string
- */
-function csrfField(): string {
-    return '<input type="hidden" name="csrf_token" value="' . htmlspecialchars(generateCsrfToken()) . '">';
-}
-
-// ─── Log Activity ────────────────────────────────────────────
-
 /**
  * Ghi lại nhật ký thao tác của nhân viên đang đăng nhập vào bảng lich_su_nhan_vien.
  * Tự động lấy nhan_vien_id từ session hiện tại; bỏ qua nếu chưa đăng nhập.

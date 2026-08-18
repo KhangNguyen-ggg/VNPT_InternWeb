@@ -1,123 +1,139 @@
 <?php
+/**
+ * social_login.php — Xử lý Đăng nhập Thật qua Google & Facebook (Lưu vào CSDL MySQL)
+ */
+
 header('Content-Type: application/json; charset=utf-8');
-header('Access-Control-Allow-Origin: *');
-header('Access-Control-Allow-Methods: POST, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type, Authorization');
+require_once __DIR__ . '/../db/load_env.php';
 
-if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
-    http_response_code(200);
-    exit;
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
 }
 
-require_once __DIR__ . '/../db/database.php';
-
-$raw = file_get_contents('php://input');
-$data = json_decode($raw, true);
-
-if (!$data) {
-    http_response_code(400);
-    echo json_encode(['status' => 'error', 'error' => 'Dữ liệu không hợp lệ.']);
-    exit;
+if (!isset($pdo)) {
+    $dbHost = $_ENV['DB_HOST'] ?? 'localhost';
+    $dbPort = $_ENV['DB_PORT'] ?? '3306';
+    $dbName = $_ENV['DB_NAME'] ?? 'website_vnpt';
+    $dbUser = $_ENV['DB_USER'] ?? 'root';
+    $dbPass = $_ENV['DB_PASSWORD'] ?? '';
+    try {
+        $pdo = new PDO("mysql:host=$dbHost;port=$dbPort;dbname=$dbName;charset=utf8mb4", $dbUser, $dbPass, [
+            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+            PDO::MYSQL_ATTR_INIT_COMMAND => "SET NAMES utf8mb4"
+        ]);
+    } catch (PDOException $e) {
+        require_once __DIR__ . '/../../admin_panel/db.php';
+    }
 }
 
-$provider   = trim($data['provider'] ?? 'google');
-$email      = trim($data['email'] ?? '');
-$firstName  = trim($data['firstName'] ?? '');
-$lastName   = trim($data['lastName'] ?? '');
-$providerId = trim($data['providerId'] ?? '');
+$input = json_decode(file_get_contents('php://input'), true);
+if (!$input) {
+    $input = $_POST;
+}
+
+$provider   = trim($input['provider'] ?? 'google');
+$email      = trim($input['email'] ?? '');
+$firstName  = trim($input['firstName'] ?? '');
+$lastName   = trim($input['lastName'] ?? '');
+$providerId = trim($input['providerId'] ?? '');
+$avatar     = trim($input['avatar'] ?? '');
 
 if (empty($email) || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
-    http_response_code(400);
-    echo json_encode(['status' => 'error', 'error' => 'Email không hợp lệ.']);
+    echo json_encode(['status' => 'error', 'error' => 'Vui lòng cung cấp Email hợp lệ từ tài khoản mạng xã hội.']);
     exit;
 }
 
-if (empty($firstName)) {
-    $parts = explode('@', $email);
-    $firstName = ucfirst($parts[0]);
+$hoTen = trim("$firstName $lastName");
+if (empty($hoTen)) {
+    $hoTen = ucfirst($provider) . " User";
 }
 
-$hoTen = trim($firstName . ' ' . $lastName);
-
 try {
-    $db = new Database();
-    
-    // 1. Kiểm tra tài khoản đã tồn tại chưa
-    $existing = $db->select("SELECT * FROM tai_khoan WHERE email = ? LIMIT 1", [$email]);
-    
-    if (!empty($existing)) {
+    // 1. Kiểm tra tài khoản trong tai_khoan
+    $stmt = $pdo->prepare("
+        SELECT tk.id AS tai_khoan_id, tk.email, tk.trang_thai, kh.id AS khach_hang_id, kh.ho_ten, kh.so_dien_thoai
+          FROM tai_khoan tk
+     LEFT JOIN khach_hang kh ON kh.tai_khoan_id = tk.id
+         WHERE tk.email = :email
+         LIMIT 1
+    ");
+    $stmt->execute([':email' => $email]);
+    $user = $stmt->fetch();
+
+    if ($user) {
         // Tài khoản đã tồn tại
-        $tk = $existing[0];
-        $taiKhoanId = $tk['id'];
-        
-        // Cập nhật trạng thái xác thực email
-        $db->execute("UPDATE tai_khoan SET da_xac_thuc_email = 1, trang_thai = 'hoat_dong' WHERE id = ?", [$taiKhoanId]);
-        
-        // Lấy thông tin khách hàng tương ứng
-        $khachRows = $db->select("SELECT * FROM khach_hang WHERE tai_khoan_id = ? LIMIT 1", [$taiKhoanId]);
-        if (!empty($khachRows)) {
-            $khachHangId = $khachRows[0]['id'];
-            $fullParts = explode(' ', $khachRows[0]['ho_ten']);
-            if (count($fullParts) > 1) {
-                $lastName = array_pop($fullParts);
-                $firstName = implode(' ', $fullParts);
-            } else {
-                $firstName = $khachRows[0]['ho_ten'];
-                $lastName = '';
-            }
-        } else {
-            // Nếu chưa có hồ sơ khách hàng, tự động tạo mới
-            $khachHangId = $db->insert("INSERT INTO khach_hang (tai_khoan_id, ho_ten) VALUES (?, ?)", [$taiKhoanId, $hoTen]);
+        if ($user['trang_thai'] === 'khoa') {
+            echo json_encode(['status' => 'error', 'error' => '🚫 Tài khoản của bạn đã bị khóa bởi Quản trị viên.']);
+            exit;
         }
+
+        $taiKhoanId  = $user['tai_khoan_id'];
+        $khachHangId = $user['khach_hang_id'];
+
+        // Cập nhật avatar nếu có
+        if (!empty($avatar)) {
+            $stmtAvatar = $pdo->prepare("UPDATE tai_khoan SET hinh_anh_url = :avatar WHERE id = :id");
+            $stmtAvatar->execute([':avatar' => $avatar, ':id' => $taiKhoanId]);
+        }
+
     } else {
-        // 2. Tạo tài khoản mới từ Đăng nhập Xã hội
-        $fakePassword = password_hash('SOCIAL_' . strtoupper($provider) . '_' . ($providerId ?: time()), PASSWORD_BCRYPT);
-        
-        // Chèn vào bảng tai_khoan (vai_tro_id = 4 là khach_hang)
-        $taiKhoanId = $db->insert(
-            "INSERT INTO tai_khoan (email, mat_khau_hash, loai_tai_khoan, vai_tro_id, trang_thai, da_xac_thuc_email) 
-             VALUES (?, ?, 'khach_hang', 4, 'hoat_dong', 1)",
-            [$email, $fakePassword]
-        );
-        
-        // Chèn vào bảng khach_hang
-        $khachHangId = $db->insert(
-            "INSERT INTO khach_hang (tai_khoan_id, ho_ten) VALUES (?, ?)",
-            [$taiKhoanId, $hoTen]
-        );
+        // Tài khoản chưa tồn tại -> Tự động đăng ký mới
+        $randomPass = password_hash(bin2hex(random_bytes(8)), PASSWORD_BCRYPT);
+        $pdo->beginTransaction();
+
+        $stmtTk = $pdo->prepare("
+            INSERT INTO tai_khoan (email, mat_khau_hash, loai_tai_khoan, vai_tro_id, trang_thai, da_xac_thuc_email, hinh_anh_url, created_at)
+            VALUES (:email, :hash, 'khach_hang', 4, 'hoat_dong', 1, :avatar, NOW())
+        ");
+        $stmtTk->execute([
+            ':email'  => $email,
+            ':hash'   => $randomPass,
+            ':avatar' => $avatar
+        ]);
+        $taiKhoanId = $pdo->lastInsertId();
+
+        $stmtKh = $pdo->prepare("
+            INSERT INTO khach_hang (tai_khoan_id, ho_ten, created_at)
+            VALUES (:tk_id, :ho_ten, NOW())
+        ");
+        $stmtKh->execute([
+            ':tk_id'  => $taiKhoanId,
+            ':ho_ten' => $hoTen
+        ]);
+        $khachHangId = $pdo->lastInsertId();
+
+        $pdo->commit();
     }
-    
-    $db->close();
-    
-    // Tạo token xác thực giả lập JWT đơn giản
-    $payload = [
-        'id' => $taiKhoanId,
-        'profile_id' => $khachHangId,
-        'email' => $email,
-        'role' => 'customer',
-        'provider' => $provider,
-        'time' => time()
+
+    // Gán dữ liệu phiên đăng nhập
+    $sessionUser = [
+        'id'            => $khachHangId,
+        'tai_khoan_id'  => $taiKhoanId,
+        'khach_hang_id' => $khachHangId,
+        'email'         => $email,
+        'ho_ten'        => $hoTen,
+        'firstName'     => $firstName ?: $hoTen,
+        'lastName'      => $lastName,
+        'hinh_anh_url'  => $avatar,
+        'role'          => 'customer',
+        'provider'      => $provider
     ];
-    $token = 'VNVD_SOCIAL_JWT_' . base64_encode(json_encode($payload));
-    
-    $user = [
-        'id' => $khachHangId,
-        'taiKhoanId' => $taiKhoanId,
-        'firstName' => $firstName,
-        'lastName' => $lastName,
-        'email' => $email,
-        'role' => 'customer',
-        'provider' => $provider
-    ];
-    
+
+    $_SESSION['user'] = $sessionUser;
+
     echo json_encode([
-        'status' => 'success',
-        'message' => 'Đăng nhập bằng ' . ucfirst($provider) . ' thành công!',
-        'token' => $token,
-        'user' => $user
-    ], JSON_UNESCAPED_UNICODE);
-    
+        'status'  => 'success',
+        'message' => 'Đăng nhập mạng xã hội thành công!',
+        'user'    => $sessionUser,
+        'token'   => 'token_social_' . md5($email . time())
+    ]);
+    exit;
+
 } catch (Exception $e) {
-    http_response_code(500);
-    echo json_encode(['status' => 'error', 'error' => 'Lỗi kết nối CSDL: ' . $e->getMessage()]);
+    if ($pdo->inTransaction()) {
+        $pdo->rollBack();
+    }
+    echo json_encode(['status' => 'error', 'error' => 'Lỗi CSDL khi đăng nhập mạng xã hội: ' . $e->getMessage()]);
+    exit;
 }

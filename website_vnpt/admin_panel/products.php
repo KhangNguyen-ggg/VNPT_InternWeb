@@ -26,12 +26,6 @@ $msgType = 'success';
 
 // ── Xử lý xóa sản phẩm ───────────────────────────────────────────────────
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    // Kiểm tra CSRF token trước mọi thao tác POST
-    if (!isset($_POST['csrf_token']) || !verifyCsrfToken($_POST['csrf_token'])) {
-        http_response_code(403);
-        die('<div class="alert alert-danger">Yêu cầu không hợp lệ (thiếu hoặc sai CSRF token).</div>');
-    }
-
     $action = $_POST['action'] ?? '';
     $id = (int)($_POST['id'] ?? 0);
 
@@ -338,7 +332,6 @@ require_once __DIR__ . '/header.php';
 
 <!-- Delete Form Modal -->
 <form id="deleteForm" method="POST" action="products.php" style="display:none;">
-    <?= csrfField() ?>
     <input type="hidden" name="action" value="delete">
     <input type="hidden" name="id" id="deleteId" value="">
 </form>

@@ -1788,6 +1788,11 @@
 
     closeBtnX?.addEventListener('click', closeModalFunc);
     closeBtnBottom?.addEventListener('click', closeModalFunc);
+    if (modal) {
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeModalFunc();
+      });
+    }
 
     modalAddToCart?.addEventListener('click', () => {
       closeModalFunc();
@@ -1905,10 +1910,20 @@
             alertBox.innerHTML = '<i class="fa-solid fa-circle-check me-2"></i>' + data.message;
           }
           form.reset();
+
+          // 🟢 CẬP NHẬT TRỰC TIẾP LÊN GIAO DIỆN KHÔNG CẦN F5 / LOAD LẠI TRANG
+          if (typeof loadTestimonialsFromApi === 'function') {
+            await loadTestimonialsFromApi();
+          }
+          if (typeof updateTestiSlider === 'function') {
+            updateTestiSlider();
+          }
+          if (window.showToast) window.showToast('🎉 Đã đăng bài nhận xét và hiển thị trực tiếp!');
+
           setTimeout(() => {
             closeModal();
             if (alertBox) alertBox.style.display = 'none';
-          }, 3000);
+          }, 1500);
         } else {
           if (alertBox) {
             alertBox.style.display = 'block';
@@ -1931,6 +1946,60 @@
       }
     });
 
+    // 🟢 HÀM XÓA ĐÁNH GIÁ CỦA CHÍNH KHÁCH HÀNG (LIVE REMOVAL)
+    window.deleteCustomerReview = async function(reviewId) {
+      if (!reviewId) return;
+
+      const currentUser = (window.VNVDAuth && typeof window.VNVDAuth.getCurrentUser === 'function' && window.VNVDAuth.getCurrentUser()) ||
+                          (JSON.parse(localStorage.getItem('vnvd_user') || sessionStorage.getItem('vnvd_user') || 'null'));
+
+      if (!currentUser) {
+        if (window.showToast) window.showToast('⚠️ Vui lòng đăng nhập để thực hiện thao tác xóa.', true);
+        else alert('⚠️ Vui lòng đăng nhập để thực hiện thao tác xóa.');
+        if (typeof window.openLoginModal === 'function') window.openLoginModal();
+        return;
+      }
+
+      if (!confirm('🗑️ Bạn có chắc chắn muốn xóa nhận xét này không? Thao tác này không thể hoàn tác.')) return;
+
+      try {
+        const res = await fetch('../backend/api/delete_review.php', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: reviewId, user: currentUser })
+        });
+        const data = await res.json();
+
+        if (data.status === 'success') {
+          const card = document.querySelector(`.testi-card[data-id="${reviewId}"]`);
+          if (card) {
+            card.style.transition = 'all 0.3s ease';
+            card.style.opacity = '0';
+            card.style.transform = 'scale(0.8)';
+            setTimeout(() => card.remove(), 300);
+          }
+          const reviewDetailModal = document.getElementById('reviewDetailModal');
+          if (reviewDetailModal) {
+            reviewDetailModal.style.display = 'none';
+            reviewDetailModal.classList.remove('open');
+          }
+          if (typeof closeAllModals === 'function') closeAllModals();
+
+          if (window.showToast) window.showToast(data.message || '🗑️ Đã xóa nhận xét thành công!');
+          else alert(data.message || '🗑️ Đã xóa nhận xét thành công!');
+
+          setTimeout(() => {
+            if (typeof loadTestimonialsFromApi === 'function') loadTestimonialsFromApi();
+          }, 350);
+        } else {
+          if (window.showToast) window.showToast('⚠️ ' + (data.message || 'Không thể xóa nhận xét.'), true);
+          else alert(data.message || 'Không thể xóa nhận xét.');
+        }
+      } catch (err) {
+        alert('Lỗi kết nối khi xóa nhận xét: ' + err.message);
+      }
+    };
+
     // Tải danh sách đánh giá đối tác từ API và đồng bộ câu trả lời phản hồi của Admin
     async function loadTestimonialsFromApi() {
       if (!testiGrid) return;
@@ -1938,8 +2007,19 @@
         const res = await fetch('../backend/api/testimonials.php');
         const json = await res.json();
         if (json.status === 'success' && Array.isArray(json.data) && json.data.length > 0) {
-          const testimonialsMap = {};
-          json.data.forEach(item => { testimonialsMap[item.id] = item; });
+          const currentUser = (window.VNVDAuth && typeof window.VNVDAuth.getCurrentUser === 'function' && window.VNVDAuth.getCurrentUser()) ||
+                              (JSON.parse(localStorage.getItem('vnvd_user') || sessionStorage.getItem('vnvd_user') || 'null'));
+          const currentKhId = currentUser ? (currentUser.khach_hang_id || currentUser.id) : null;
+          const currentName = currentUser ? (currentUser.ho_ten || `${currentUser.firstName || ''} ${currentUser.lastName || ''}`.trim() || currentUser.email) : '';
+          
+          const email = (currentUser?.email || '').toLowerCase();
+          const rawRole = (currentUser?.role || currentUser?.ten_vai_tro || currentUser?.loai_tai_khoan || '').toLowerCase();
+          const isStaffOrEditor = currentUser && (
+            rawRole === 'admin' || rawRole === 'quan_tri_vien' ||
+            rawRole === 'bien_tap_vien' || rawRole === 'editor' ||
+            rawRole === 'nhan_vien' || rawRole === 'nhan_vien_ban_hang' || rawRole === 'quan_ly' ||
+            email.includes('admin') || email.includes('editor') || email.endsWith('@vnvd.vn')
+          );
 
           testiGrid.innerHTML = json.data.map((item, idx) => {
             const isFeatured = idx % 2 === 1;
@@ -1948,9 +2028,21 @@
             const badgeColor = isFeatured ? '#00E5FF' : '#0066CC';
             const grad = isFeatured ? 'linear-gradient(135deg,#FF6B00,#FFB347)' : 'linear-gradient(135deg,#0066CC,#00AAFF)';
             
+            const isOwner = currentUser && (
+              (currentKhId && Number(item.khach_hang_id) === Number(currentKhId)) ||
+              (currentName && item.name && currentName.toLowerCase().trim() === item.name.toLowerCase().trim())
+            );
+            const canDelete = isOwner || isStaffOrEditor;
+
             return `
-              <div class="testi-card ${isFeatured ? 'featured-testi' : ''} clickable-testi" data-id="${item.id}" onclick="if(window.openReviewDetailModal){ window.openReviewDetailModal(this); } return false;" title="Nhấp để xem chi tiết nhận xét &amp; phản hồi từ Admin" style="flex: 0 0 calc(33.333% - 14px); min-width: 300px; box-sizing: border-box; margin: 0; cursor: pointer;">
-                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;">
+              <div class="testi-card ${isFeatured ? 'featured-testi' : ''} clickable-testi" data-id="${item.id}" onclick="if(window.openReviewDetailModal){ window.openReviewDetailModal(this); } return false;" title="Nhấp để xem chi tiết nhận xét &amp; phản hồi từ Admin" style="flex: 0 0 calc(33.333% - 14px); min-width: 300px; box-sizing: border-box; margin: 0; cursor: pointer; position: relative;">
+                
+                ${canDelete ? `
+                <button class="btn-delete-review" onclick="event.stopPropagation(); window.deleteCustomerReview(${item.id});" style="position: absolute; top: 12px; right: 12px; background: #FEF2F2; color: #EF4444; border: 1px solid #FCA5A5; padding: 4px 10px; border-radius: 8px; font-size: 0.72rem; font-weight: 700; cursor: pointer; transition: 0.2s; z-index: 10;" title="Xóa đánh giá của bạn">
+                  <i class="fa-solid fa-trash-can me-1"></i> Xóa
+                </button>` : ''}
+
+                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; padding-right: ${canDelete ? '60px' : '0'};">
                   <div class="testi-stars" style="color: #FFB347;">${starsHtml}</div>
                   <span style="background: ${badgeBg}; color: ${badgeColor}; font-size: 0.72rem; font-weight: 800; padding: 3px 10px; border-radius: 10px;">${escapeHtml(item.service)}</span>
                 </div>
@@ -1974,9 +2066,9 @@
             `;
           }).join('');
 
-          // Gán sự kiện click xem chi tiết bao gồm câu trả lời Admin
           testiGrid.querySelectorAll('.clickable-testi').forEach(card => {
-            card.addEventListener('click', () => {
+            card.addEventListener('click', (e) => {
+              if (e.target.closest('.btn-delete-review')) return;
               window.openReviewDetailModal(card);
             });
           });
@@ -1986,6 +2078,7 @@
       } catch (_e) {}
     }
 
+    window.loadTestimonialsFromApi = loadTestimonialsFromApi;
     loadTestimonialsFromApi();
   }
 
@@ -2011,6 +2104,7 @@
     let content = cardEl ? (cardEl.querySelector('p')?.textContent || '') : '';
     let adminReply = cardEl ? (cardEl.querySelector('div[style*="166534"]')?.textContent || '') : '';
     let adminReplyTime = '';
+    let khachHangId = null;
 
     try {
       if (id) {
@@ -2026,6 +2120,7 @@
             content = found.title ? found.title + ': ' + found.content : found.content;
             adminReply = found.admin_reply || '';
             adminReplyTime = found.admin_reply_time || found.created_at;
+            khachHangId = found.khach_hang_id;
           }
         }
       }
@@ -2046,6 +2141,26 @@
     if (reviewDetailRole) reviewDetailRole.textContent = company;
 
     const cleanContent = content.replace(/^"/, '').replace(/"$/, '').trim();
+
+    const currentUser = (window.VNVDAuth && typeof window.VNVDAuth.getCurrentUser === 'function' && window.VNVDAuth.getCurrentUser()) ||
+                        (JSON.parse(localStorage.getItem('vnvd_user') || sessionStorage.getItem('vnvd_user') || 'null'));
+    const currentKhId = currentUser ? (currentUser.khach_hang_id || currentUser.id) : null;
+    const currentName = currentUser ? (currentUser.ho_ten || `${currentUser.firstName || ''} ${currentUser.lastName || ''}`.trim() || currentUser.email) : '';
+    
+    const email = (currentUser?.email || '').toLowerCase();
+    const rawRole = (currentUser?.role || currentUser?.ten_vai_tro || currentUser?.loai_tai_khoan || '').toLowerCase();
+    const isStaffOrEditor = currentUser && (
+      rawRole === 'admin' || rawRole === 'quan_tri_vien' ||
+      rawRole === 'bien_tap_vien' || rawRole === 'editor' ||
+      rawRole === 'nhan_vien' || rawRole === 'nhan_vien_ban_hang' || rawRole === 'quan_ly' ||
+      email.includes('admin') || email.includes('editor') || email.endsWith('@vnvd.vn')
+    );
+
+    const isOwner = currentUser && (
+      (currentKhId && Number(khachHangId) === Number(currentKhId)) ||
+      (currentName && name && currentName.toLowerCase().trim() === name.toLowerCase().trim())
+    );
+    const canDelete = isOwner || isStaffOrEditor;
 
     if (reviewDetailBody) {
       reviewDetailBody.innerHTML = `
@@ -2076,6 +2191,13 @@
             "${escapeHtml(adminReply.replace(/^"/, '').replace(/"$/, '').trim())}"
           </div>
           ${adminReplyTime ? `<div style="font-size: 0.78rem; color: #64748B; margin-top: 8px;">Thời gian phản hồi: ${escapeHtml(adminReplyTime)}</div>` : ''}
+        </div>` : ''}
+
+        ${canDelete ? `
+        <div style="margin-top: 20px; text-align: right;">
+          <button onclick="window.deleteCustomerReview(${id});" style="background: #EF4444; color: white; border: none; padding: 10px 20px; border-radius: 10px; font-weight: 700; font-size: 0.88rem; cursor: pointer; box-shadow: 0 4px 12px rgba(239,68,68,0.3); transition: 0.2s;">
+            <i class="fa-solid fa-trash-can me-2"></i> Xóa đánh giá
+          </button>
         </div>` : ''}
       `;
     }

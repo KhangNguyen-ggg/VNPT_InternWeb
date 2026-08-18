@@ -43,9 +43,24 @@ try {
     ", [$khachHangId, $name, $company, $service, $rating, $title, $content]);
 
     if ($insertedId) {
+        $initials = mb_strtoupper(mb_substr($name, 0, 2, 'UTF-8'));
         echo json_encode([
             'status' => 'success',
-            'message' => 'Cảm ơn bạn đã gửi nhận xét! Đánh giá của bạn đã được phê duyệt và hiển thị trực tiếp trên trang chủ.'
+            'message' => 'Cảm ơn bạn đã gửi nhận xét! Đánh giá của bạn đã được phê duyệt và hiển thị trực tiếp trên trang chủ.',
+            'review' => [
+                'id' => (int)$insertedId,
+                'khach_hang_id' => $khachHangId ? (int)$khachHangId : null,
+                'name' => $name,
+                'initials' => $initials,
+                'company' => $company ?: 'Đối tác Doanh nghiệp',
+                'service' => $service,
+                'stars' => (int)$rating,
+                'title' => $title,
+                'content' => $content,
+                'admin_reply' => '',
+                'admin_reply_time' => '',
+                'created_at' => date('d/m/Y')
+            ]
         ], JSON_UNESCAPED_UNICODE);
     } else {
         echo json_encode([

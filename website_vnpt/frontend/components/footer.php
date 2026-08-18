@@ -204,11 +204,11 @@
     <div class="auth-social-btns">
       <button class="btn-social btn-google" id="registerGoogle" type="button">
         <svg width="18" height="18" viewBox="0 0 18 18"><path fill="#4285F4" d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844c-.209 1.125-.843 2.078-1.796 2.717v2.258h2.908c1.702-1.567 2.684-3.875 2.684-6.615z"/><path fill="#34A853" d="M9 18c2.43 0 4.467-.806 5.956-2.18l-2.908-2.259c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332A8.997 8.997 0 0 0 9 18z"/><path fill="#FBBC05" d="M3.964 10.71A5.41 5.41 0 0 1 3.682 9c0-.593.102-1.17.282-1.71V4.958H.957A8.996 8.996 0 0 0 0 9c0 1.452.348 2.827.957 4.042l3.007-2.332z"/><path fill="#EA4335" d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0A8.997 8.997 0 0 0 .957 4.958L3.964 7.29C4.672 5.163 6.656 3.58 9 3.58z"/></svg>
-        Tiếp tục với Google
+        Đăng ký với Google
       </button>
       <button class="btn-social btn-facebook" id="registerFacebook" type="button">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="#1877F2"><path d="M24 12.073C24 5.405 18.627 0 12 0S0 5.405 0 12.073C0 18.1 4.388 23.094 10.125 24v-8.437H7.078v-3.49h3.047V9.41c0-3.025 1.792-4.697 4.533-4.697 1.312 0 2.686.236 2.686.236v2.97h-1.513c-1.491 0-1.956.93-1.956 1.886v2.267h3.328l-.532 3.49h-2.796V24C19.612 23.094 24 18.1 24 12.073z"/></svg>
-        Tiếp tục với Facebook
+        Đăng ký với Facebook
       </button>
     </div>
 
@@ -293,6 +293,151 @@
 </div>
 
 <!-- =========================================================
+     MODAL QUÊN MẬT KHẨU (FORGOT PASSWORD MODAL)
+     ========================================================= -->
+<div class="auth-modal" id="forgotModal" role="dialog" aria-modal="true" aria-labelledby="forgotTitle">
+  <div class="auth-modal-inner">
+    <button class="auth-modal-close" id="closeForgot" aria-label="Đóng"><i data-lucide="x"></i></button>
+
+    <div class="auth-modal-logo">
+      <svg width="44" height="44" viewBox="0 0 44 44" fill="none">
+        <circle cx="22" cy="22" r="22" fill="url(#authLogoGrad3)"/>
+        <path d="M11 22 L22 11 L33 22 L22 33 Z" fill="white" opacity="0.9"/>
+        <circle cx="22" cy="22" r="6" fill="white"/>
+        <defs>
+          <linearGradient id="authLogoGrad3" x1="0" y1="0" x2="44" y2="44">
+            <stop offset="0%" stop-color="#0066CC"/>
+            <stop offset="100%" stop-color="#00AAFF"/>
+          </linearGradient>
+        </defs>
+      </svg>
+      <span>VNVD</span>
+    </div>
+
+    <h2 id="forgotTitle">Khôi phục Mật khẩu</h2>
+    <p class="auth-subtitle">Nhập email để nhận mã xác thực OTP 6 số</p>
+
+    <!-- Bước 1: Gửi OTP -->
+    <div id="fgStep1">
+      <form class="auth-form" id="forgotSendForm" novalidate>
+        <div class="auth-field">
+          <label for="fgEmail">Email đã đăng ký</label>
+          <div class="auth-input-wrap">
+            <i data-lucide="mail"></i>
+            <input type="email" id="fgEmail" placeholder="khachhang@domain.com" required />
+          </div>
+          <span class="field-error" id="fgEmailErr"></span>
+        </div>
+        <div class="auth-error-box" id="fgError1" style="display:none"></div>
+        <button type="submit" class="btn-auth-submit" id="fgSendBtn">
+          <span>Gửi mã OTP xác thực</span>
+          <i data-lucide="send"></i>
+        </button>
+      </form>
+    </div>
+
+    <!-- Bước 2: Xác thực OTP -->
+    <div id="fgStep2" style="display:none">
+      <div id="fgLocalNotice" class="alert alert-info py-2 px-3 mb-3 small border-0" style="background:#e0f2fe; color:#0369a1; border-radius:10px; font-size:13px; display:none;"></div>
+      <form class="auth-form" id="forgotVerifyForm" novalidate>
+        <div class="auth-field">
+          <label for="fgOtp">Nhập mã OTP (6 chữ số)</label>
+          <div class="auth-input-wrap">
+            <i data-lucide="shield-check"></i>
+            <input type="text" id="fgOtp" maxlength="6" style="letter-spacing:0.3em;font-size:18px;font-weight:700;text-align:center;" placeholder="000000" required />
+          </div>
+          <span class="field-error" id="fgOtpErr"></span>
+        </div>
+        <div class="auth-error-box" id="fgError2" style="display:none"></div>
+        <button type="submit" class="btn-auth-submit" id="fgVerifyBtn">
+          <span>Xác nhận mã OTP</span>
+          <i data-lucide="check-circle"></i>
+        </button>
+      </form>
+    </div>
+
+    <!-- Bước 3: Đổi mật khẩu mới -->
+    <div id="fgStep3" style="display:none">
+      <form class="auth-form" id="forgotResetForm" novalidate>
+        <div class="auth-field">
+          <label for="fgNewPassword">Mật khẩu mới</label>
+          <div class="auth-input-wrap">
+            <i data-lucide="lock"></i>
+            <input type="password" id="fgNewPassword" placeholder="Nhập mật khẩu mới" minlength="6" required />
+          </div>
+        </div>
+        <div class="auth-field">
+          <label for="fgConfirmPassword">Xác nhận mật khẩu mới</label>
+          <div class="auth-input-wrap">
+            <i data-lucide="lock"></i>
+            <input type="password" id="fgConfirmPassword" placeholder="Nhập lại mật khẩu mới" minlength="6" required />
+          </div>
+        </div>
+        <div class="auth-error-box" id="fgError3" style="display:none"></div>
+        <button type="submit" class="btn-auth-submit" id="fgResetBtn">
+          <span>Lưu mật khẩu mới</span>
+          <i data-lucide="check-square"></i>
+        </button>
+      </form>
+    </div>
+
+    <p class="auth-switch"><button class="auth-link" id="switchToLoginFromForgot">Quay lại Đăng nhập</button></p>
+  </div>
+</div>
+
+<!-- =========================================================
+     MODAL XÁC NHẬN ĐĂNG NHẬP GOOGLE & FACEBOOK (SOCIAL AUTH MODAL)
+     ========================================================= -->
+<div class="auth-modal" id="socialAccountModal" role="dialog" aria-modal="true" aria-labelledby="socialModalTitle">
+  <div class="auth-modal-inner" style="max-width: 440px;">
+    <button class="auth-modal-close" id="closeSocialModal" aria-label="Đóng"><i data-lucide="x"></i></button>
+
+    <div class="auth-modal-logo">
+      <div id="socialModalIcon" style="width:44px; height:44px; border-radius:12px; display:flex; align-items:center; justify-content:center; background:#EBF8FF;"></div>
+      <span id="socialModalTitle" style="font-size:1.1rem; font-weight:700; color:#0f172a;">Đăng nhập Mạng xã hội</span>
+    </div>
+
+    <p class="auth-subtitle mb-3" style="font-size:13px; color:#64748b;">Xác nhận tài khoản Google/Facebook của bạn để đăng nhập trực tiếp vào CSDL VNVD</p>
+
+    <form class="auth-form" id="socialAccountForm" novalidate>
+      <input type="hidden" id="socialProvider" value="google" />
+      <div class="auth-field">
+        <label for="socialEmail">Email tài khoản</label>
+        <div class="auth-input-wrap">
+          <i data-lucide="mail"></i>
+          <input type="email" id="socialEmail" placeholder="your_account@gmail.com" required />
+        </div>
+      </div>
+      <div class="auth-row-2">
+        <div class="auth-field">
+          <label for="socialFirstName">Họ</label>
+          <div class="auth-input-wrap">
+            <i data-lucide="user"></i>
+            <input type="text" id="socialFirstName" placeholder="Họ" required />
+          </div>
+        </div>
+        <div class="auth-field">
+          <label for="socialLastName">Tên</label>
+          <div class="auth-input-wrap">
+            <i data-lucide="user"></i>
+            <input type="text" id="socialLastName" placeholder="Tên" required />
+          </div>
+        </div>
+      </div>
+      <div class="auth-error-box" id="socialError" style="display:none"></div>
+      <button type="submit" class="btn-auth-submit mt-2" id="submitSocialBtn">
+        <span id="socialBtnText">Xác nhận Đăng nhập</span>
+        <i data-lucide="arrow-right"></i>
+      </button>
+    </form>
+  </div>
+</div>
+
+<!-- OFFICIAL GOOGLE & FACEBOOK OAUTH SDKs -->
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script async defer crossorigin="anonymous" src="https://connect.facebook.net/vi_VN/sdk.js"></script>
+
+<!-- =========================================================
      MODAL THANH TOÁN & HÓA ĐƠN (CHECKOUT INVOICE MODAL)
      ========================================================= -->
 <!-- MODAL THANH TOÁN & HÓA ĐƠN (CHECKOUT INVOICE MODAL) -->
@@ -319,7 +464,44 @@
   </div>
 </div>
 
+<!-- MODAL ĐĂNG NHẬP XÃ HỘI GOOGLE & FACEBOOK -->
+<div class="auth-modal" id="socialAccountModal" role="dialog" aria-modal="true" style="display:none; z-index:9999;">
+  <div class="auth-modal-inner" style="max-width: 440px; padding: 32px 28px; background: #ffffff; border-radius: 20px; box-shadow: 0 20px 50px rgba(0,0,0,0.25);">
+    <button class="auth-modal-close" id="closeSocialModal" aria-label="Đóng" style="position: absolute; top: 16px; right: 16px; background: #F1F5F9; border: none; width: 32px; height: 32px; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center;"><i data-lucide="x"></i></button>
 
+    <div class="text-center" style="margin-bottom: 20px; text-align: center;">
+      <div id="socialModalIcon" style="width: 56px; height: 56px; margin: 0 auto 12px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: #EBF8FF;">
+        <svg width="28" height="28" viewBox="0 0 18 18" id="socialSvgIcon"><path fill="#4285F4" d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844c-.209 1.125-.843 2.078-1.796 2.717v2.258h2.908c1.702-1.567 2.684-3.875 2.684-6.615z"/><path fill="#34A853" d="M9 18c2.43 0 4.467-.806 5.956-2.18l-2.908-2.259c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332A8.997 8.997 0 0 0 9 18z"/><path fill="#FBBC05" d="M3.964 10.71A5.41 5.41 0 0 1 3.682 9c0-.593.102-1.17.282-1.71V4.958H.957A8.996 8.996 0 0 0 0 9c0 1.452.348 2.827.957 4.042l3.007-2.332z"/><path fill="#EA4335" d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0A8.997 8.997 0 0 0 .957 4.958L3.964 7.29C4.672 5.163 6.656 3.58 9 3.58z"/></svg>
+      </div>
+      <h3 id="socialModalTitle" style="font-size: 1.3rem; font-weight: 800; color: #0F172A; margin-bottom: 4px;">Đăng nhập với Google</h3>
+      <p style="font-size: 0.88rem; color: #64748B;">Xác thực tài khoản và tự động ghi nhận vào CSDL MySQL</p>
+    </div>
+
+    <form id="socialAccountForm">
+      <input type="hidden" id="socialProvider" value="google">
+      <div class="auth-field" style="margin-bottom: 14px;">
+        <label for="socialEmail" style="font-size: 0.85rem; font-weight: 700; color: #334155; display: block; margin-bottom: 6px;">Email tài khoản</label>
+        <input type="email" id="socialEmail" placeholder="your.name@gmail.com" required style="width: 100%; padding: 12px 14px; border: 1.5px solid #CBD5E1; border-radius: 10px; font-size: 0.95rem; color: #0F172A;">
+      </div>
+
+      <div class="auth-row-2" style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 18px;">
+        <div class="auth-field">
+          <label for="socialFirstName" style="font-size: 0.85rem; font-weight: 700; color: #334155; display: block; margin-bottom: 6px;">Họ</label>
+          <input type="text" id="socialFirstName" placeholder="Nguyễn" required style="width: 100%; padding: 12px 14px; border: 1.5px solid #CBD5E1; border-radius: 10px; font-size: 0.95rem; color: #0F172A;">
+        </div>
+        <div class="auth-field">
+          <label for="socialLastName" style="font-size: 0.85rem; font-weight: 700; color: #334155; display: block; margin-bottom: 6px;">Tên</label>
+          <input type="text" id="socialLastName" placeholder="Văn A" required style="width: 100%; padding: 12px 14px; border: 1.5px solid #CBD5E1; border-radius: 10px; font-size: 0.95rem; color: #0F172A;">
+        </div>
+      </div>
+
+      <button type="submit" id="submitSocialBtn" style="width: 100%; padding: 14px; font-size: 1rem; font-weight: 700; border-radius: 10px; background: #0066CC; color: white; border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;">
+        <span id="socialBtnText">Xác nhận Đăng nhập Google</span>
+        <i data-lucide="arrow-right"></i>
+      </button>
+    </form>
+  </div>
+</div>
 
 
 

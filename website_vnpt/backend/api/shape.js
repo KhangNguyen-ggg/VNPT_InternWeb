@@ -71,6 +71,11 @@ const PRODUCT_META = {
   'SP005': { icon: 'layers',       color: '#8800CC' },
   'SP006': { icon: 'building-2',   color: '#0F172A' },
   'SP007': { icon: 'server',       color: '#0F172A' },
+  'cloud-doanh-nghiep-sme': { icon: 'cloud', color: '#0066CC' },
+  'cloud-enterprise': { icon: 'cloud', color: '#00AAFF' },
+  'cloud-high-spec': { icon: 'server', color: '#0F172A' },
+  'vnpt-ai-ocr': { icon: 'cpu', color: '#0066CC' },
+  'vnpt-soc-security': { icon: 'shield-check', color: '#16A34A' },
 };
 
 function shapeProduct(row) {

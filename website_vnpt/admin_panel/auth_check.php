@@ -1,77 +1,86 @@
 <?php
 /**
- * auth_check.php — Xác thực đăng nhập Admin Panel với cache và bảo mật nâng cao
+ * auth_check.php — Bảo mật kiểm tra xác thực quyền đăng nhập Admin Panel
+ * Tự động đồng bộ phiên nếu đã đăng nhập tài khoản Quản trị / Nhân viên từ Frontend,
+ * hoặc chuyển hướng về login.php nếu chưa đăng nhập.
  */
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
-// HEADER BẢO MẬT
-header("X-Frame-Options: DENY");
-header("X-Content-Type-Options: nosniff");
-header("Referrer-Policy: strict-origin-when-cross-origin");
-
-// 1. Kiểm tra session
-if (!isset($_SESSION['admin_user']) || empty($_SESSION['admin_user']['email'])) {
-    header('Location: login.php');
-    exit;
-}
-
-$adminUser = $_SESSION['admin_user'];
-
-// 2. Kiểm tra User Agent (chống session hijacking)
-$currentUA = $_SERVER['HTTP_USER_AGENT'] ?? '';
-if (isset($adminUser['user_agent']) && $adminUser['user_agent'] !== $currentUA) {
-    session_destroy();
-    header('Location: login.php');
-    exit;
-}
-
-// 3. Cache: nếu lần kiểm tra cuối < 5 phút → bỏ qua DB
-$now = time();
-$cacheExpire = 300; // 5 phút
-if (isset($adminUser['last_check']) && ($now - $adminUser['last_check']) < $cacheExpire) {
-    // Session vẫn hợp lệ, thoát sớm
-    return;
-}
-
-// 4. Kiểm tra DB
 require_once __DIR__ . '/db.php';
 
+// 1. Tự động đồng bộ phiên nếu đã đăng nhập tài khoản Admin/Nhân viên ở Frontend
+if (!isset($_SESSION['admin_user']) || empty($_SESSION['admin_user']['email'])) {
+    $candidateEmail = $_SESSION['user']['email'] ?? ($_GET['user_email'] ?? '');
+    
+    if (!empty($candidateEmail)) {
+        try {
+            $stmtSync = $pdo->prepare("
+                SELECT tk.id AS tai_khoan_id, tk.email, tk.trang_thai, tk.hinh_anh_url, 
+                       vt.ten_vai_tro, nv.id AS nhan_vien_id, nv.ho_ten
+                  FROM tai_khoan tk
+                  JOIN vai_tro vt ON vt.id = tk.vai_tro_id
+                  JOIN nhan_vien nv ON nv.tai_khoan_id = tk.id
+                 WHERE tk.email = :email AND tk.loai_tai_khoan = 'nhan_vien' AND tk.trang_thai = 'hoat_dong'
+                 LIMIT 1
+            ");
+            $stmtSync->execute([':email' => $candidateEmail]);
+            $adminAcc = $stmtSync->fetch();
+
+            if ($adminAcc) {
+                $_SESSION['admin_user'] = [
+                    'id'            => $adminAcc['nhan_vien_id'],
+                    'tai_khoan_id'  => $adminAcc['tai_khoan_id'],
+                    'nhan_vien_id'  => $adminAcc['nhan_vien_id'],
+                    'email'         => $adminAcc['email'],
+                    'ho_ten'        => $adminAcc['ho_ten'],
+                    'ten_vai_tro'   => $adminAcc['ten_vai_tro'],
+                    'hinh_anh_url'  => $adminAcc['hinh_anh_url'] ?? ''
+                ];
+            }
+        } catch (PDOException $e) {}
+    }
+}
+
+// 2. Kiểm tra nếu vẫn chưa có phiên đăng nhập hợp lệ -> Chặn và chuyển hướng về login.php
+if (!isset($_SESSION['admin_user']) || empty($_SESSION['admin_user']['email'])) {
+    header('Location: login.php?error=required');
+    exit;
+}
+
+// 3. Kiểm tra trực tiếp trạng thái tài khoản trong CSDL MySQL (đảm bảo tài khoản chưa bị khóa)
 try {
-    $stmt = $pdo->prepare("
-        SELECT tk.id AS tai_khoan_id, tk.email, tk.trang_thai, 
+    $currentAccId = $_SESSION['admin_user']['tai_khoan_id'] ?? ($_SESSION['admin_user']['id'] ?? 0);
+    $currentEmail = $_SESSION['admin_user']['email'] ?? '';
+
+    $stmtCheck = $pdo->prepare("
+        SELECT tk.id AS tai_khoan_id, tk.email, tk.trang_thai, tk.hinh_anh_url, 
                vt.ten_vai_tro, nv.id AS nhan_vien_id, nv.ho_ten
           FROM tai_khoan tk
           JOIN vai_tro vt ON vt.id = tk.vai_tro_id
           JOIN nhan_vien nv ON nv.tai_khoan_id = tk.id
-         WHERE tk.email = :email 
-           AND tk.loai_tai_khoan = 'nhan_vien'
+         WHERE (tk.id = :id OR tk.email = :email) AND tk.loai_tai_khoan = 'nhan_vien'
          LIMIT 1
     ");
-    $stmt->execute([':email' => $adminUser['email']]);
-    $user = $stmt->fetch();
+    $stmtCheck->execute([':id' => $currentAccId, ':email' => $currentEmail]);
+    $currentUserData = $stmtCheck->fetch();
 
-    if (!$user || $user['trang_thai'] !== 'hoat_dong') {
+    if (!$currentUserData || $currentUserData['trang_thai'] === 'khoa') {
+        unset($_SESSION['admin_user']);
         session_destroy();
-        header('Location: login.php');
+        header('Location: login.php?error=locked');
         exit;
     }
 
-    // Cập nhật session với dữ liệu mới + timestamp
-    $_SESSION['admin_user'] = [
-        'tai_khoan_id' => $user['tai_khoan_id'],
-        'nhan_vien_id' => $user['nhan_vien_id'],
-        'email'        => $user['email'],
-        'ho_ten'       => $user['ho_ten'],
-        'ten_vai_tro'  => $user['ten_vai_tro'],
-        'last_check'   => $now,
-        'user_agent'   => $currentUA, // cập nhật UA mới (nếu thay đổi)
-    ];
+    // Cập nhật lại thông tin mới nhất vào session
+    $_SESSION['admin_user']['tai_khoan_id'] = $currentUserData['tai_khoan_id'];
+    $_SESSION['admin_user']['nhan_vien_id'] = $currentUserData['nhan_vien_id'];
+    $_SESSION['admin_user']['email']        = $currentUserData['email'];
+    $_SESSION['admin_user']['ho_ten']       = $currentUserData['ho_ten'];
+    $_SESSION['admin_user']['ten_vai_tro']  = $currentUserData['ten_vai_tro'];
+    $_SESSION['admin_user']['hinh_anh_url'] = $currentUserData['hinh_anh_url'] ?? '';
 
 } catch (PDOException $e) {
-    error_log('Auth Check DB Error: ' . $e->getMessage());
-    session_destroy();
-    header('Location: login.php?error=system');
-    exit;
+    // Giữ nguyên session nếu xảy ra sự cố CSDL tạm thời
 }

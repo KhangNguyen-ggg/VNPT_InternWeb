@@ -1,21 +1,25 @@
 <?php
+require_once __DIR__ . '/load_env.php';
+
 class Database
 {
    private $host;
     private $user;
     private $pass;
     private $dbname;
+    private $port;
     private $conn;
 
     public function __construct()
     {
         // Ưu tiên đọc từ biến môi trường (production), nếu không có thì dùng mặc định (localhost)
        $this->host = $_ENV['DB_HOST'] ?? 'localhost';
-    $this->user = $_ENV['DB_USER'] ?? 'root';
-    $this->pass = $_ENV['DB_PASSWORD'] ?? ''; 
-    $this->dbname = $_ENV['DB_NAME'] ?? 'website_vnpt';
+     $this->user = $_ENV['DB_USER'] ?? 'root';
+     $this->pass = $_ENV['DB_PASSWORD'] ?? '';
+     $this->dbname = $_ENV['DB_NAME'] ?? 'website_vnpt';
+     $this->port = (int) ($_ENV['DB_PORT'] ?? 3306);
 
-    $this->conn = new mysqli($this->host, $this->user, $this->pass, $this->dbname);
+     $this->conn = new mysqli($this->host, $this->user, $this->pass, $this->dbname, $this->port);
 
         $this->conn->set_charset("utf8mb4");
     }

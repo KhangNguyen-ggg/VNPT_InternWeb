@@ -25,12 +25,6 @@ $statusLabels = [
 
 // ── Xử lý Form (POST) ─────────────────────────────────────
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    // Kiểm tra CSRF token trước mọi thao tác POST
-    if (!isset($_POST['csrf_token']) || !verifyCsrfToken($_POST['csrf_token'])) {
-        http_response_code(403);
-        die('<div class="alert alert-danger">Yêu cầu không hợp lệ (thiếu hoặc sai CSRF token).</div>');
-    }
-
     $action = $_POST['action'] ?? '';
     $nhanVienId = $_SESSION['admin_user']['nhan_vien_id'] ?? null;
 
@@ -38,8 +32,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($action === 'adjust') {
         $id       = (int)($_POST['id'] ?? 0);
         $trangThai= $_POST['trang_thai_don_hang'] ?? 'cho_xac_nhan';
-        $phiVc    = (float)($_POST['phi_van_chuyen'] ?? 0);
-        $giamGia  = (float)($_POST['giam_gia'] ?? 0);
+        $phiVcRaw = preg_replace('/[^0-9]/', '', $_POST['phi_van_chuyen'] ?? '0');
+        $giamGiaRaw = preg_replace('/[^0-9]/', '', $_POST['giam_gia'] ?? '0');
+        $phiVc    = (float)($phiVcRaw !== '' ? $phiVcRaw : 0);
+        $giamGia  = (float)($giamGiaRaw !== '' ? $giamGiaRaw : 0);
         $ghiChu   = trim($_POST['ghi_chu'] ?? '');
 
         if (!$id || !isset($statusLabels[$trangThai]) || $phiVc < 0 || $giamGia < 0) {
@@ -369,7 +365,6 @@ require_once __DIR__ . '/header.php';
                             </button>
                             <form method="POST" class="d-inline"
                                   onsubmit="return confirm('Xóa vĩnh viễn hóa đơn này? Hành động không thể hoàn tác.')">
-                                <?= csrfField() ?>
                                 <input type="hidden" name="action" value="delete">
                                 <input type="hidden" name="id" value="<?= $o['id'] ?>">
                                 <button type="submit" class="btn btn-outline-danger btn-action" title="Xóa">
@@ -396,7 +391,6 @@ require_once __DIR__ . '/header.php';
     <div class="modal-dialog modal-dialog-centered modal-lg">
         <div class="modal-content border-0 shadow">
             <form method="POST">
-                <?= csrfField() ?>
                 <input type="hidden" name="action" value="adjust">
                 <input type="hidden" name="id" id="ordId">
                 <div class="modal-header border-0 pb-0">
@@ -437,12 +431,12 @@ require_once __DIR__ . '/header.php';
                             <input type="text" class="form-control" id="ordTienHang" disabled>
                         </div>
                         <div class="col-6">
-                            <label class="form-label fw-semibold small">Phí vận chuyển</label>
-                            <input type="number" name="phi_van_chuyen" id="ordPhiVc" class="form-control" min="0" step="1000" oninput="recalcOrderTotal()">
+                            <label class="form-label fw-semibold small">Phí vận chuyển (đ)</label>
+                            <input type="text" name="phi_van_chuyen" id="ordPhiVc" class="form-control" placeholder="0" oninput="formatAndRecalc(this)">
                         </div>
                         <div class="col-6">
-                            <label class="form-label fw-semibold small">Giảm giá</label>
-                            <input type="number" name="giam_gia" id="ordGiamGia" class="form-control" min="0" step="1000" oninput="recalcOrderTotal()">
+                            <label class="form-label fw-semibold small">Giảm giá (đ)</label>
+                            <input type="text" name="giam_gia" id="ordGiamGia" class="form-control" placeholder="0" oninput="formatAndRecalc(this)">
                         </div>
                         <div class="col-6">
                             <label class="form-label fw-semibold small">Tổng thanh toán (ước tính)</label>
@@ -470,13 +464,30 @@ require_once __DIR__ . '/header.php';
 <script>
 let ordTienHangRaw = 0;
 
+function parseDbVal(val) {
+    if (val === null || val === undefined || val === '') return 0;
+    return Math.round(parseFloat(val) || 0);
+}
+
+function parseInputVal(val) {
+    if (!val) return 0;
+    const cleanStr = String(val).replace(/[^0-9]/g, '');
+    return parseInt(cleanStr, 10) || 0;
+}
+
 function fmtVND(n) {
     return Number(n || 0).toLocaleString('vi-VN') + 'đ';
 }
 
+function formatAndRecalc(inputEl) {
+    const rawVal = parseInputVal(inputEl.value);
+    inputEl.value = rawVal > 0 ? rawVal.toLocaleString('vi-VN') : (inputEl.value.trim() === '' ? '' : '0');
+    recalcOrderTotal();
+}
+
 function recalcOrderTotal() {
-    const phi = parseFloat(document.getElementById('ordPhiVc').value) || 0;
-    const gg  = parseFloat(document.getElementById('ordGiamGia').value) || 0;
+    const phi = parseInputVal(document.getElementById('ordPhiVc').value);
+    const gg  = parseInputVal(document.getElementById('ordGiamGia').value);
     const total = Math.max(0, ordTienHangRaw + phi - gg);
     document.getElementById('ordTongThanhToan').value = fmtVND(total);
 }
@@ -487,10 +498,15 @@ function openOrderModal(data) {
     document.getElementById('ordKhachTen').textContent = data.khach_hang_ten;
     document.getElementById('ordKhachEmail').textContent = data.khach_hang_email;
     document.getElementById('ordTrangThai').value = data.trang_thai_don_hang;
-    document.getElementById('ordPhiVc').value = data.phi_van_chuyen;
-    document.getElementById('ordGiamGia').value = data.giam_gia;
+
+    const phiVcVal = parseDbVal(data.phi_van_chuyen);
+    const giamGiaVal = parseDbVal(data.giam_gia);
+
+    document.getElementById('ordPhiVc').value = phiVcVal > 0 ? phiVcVal.toLocaleString('vi-VN') : '0';
+    document.getElementById('ordGiamGia').value = giamGiaVal > 0 ? giamGiaVal.toLocaleString('vi-VN') : '0';
     document.getElementById('ordGhiChu').value = data.ghi_chu || '';
-    ordTienHangRaw = parseFloat(data.tong_tien_hang) || 0;
+
+    ordTienHangRaw = parseDbVal(data.tong_tien_hang);
     document.getElementById('ordTienHang').value = fmtVND(ordTienHangRaw);
     recalcOrderTotal();
 

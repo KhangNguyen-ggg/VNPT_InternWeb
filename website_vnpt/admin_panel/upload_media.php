@@ -18,48 +18,31 @@ if ($file['error'] !== UPLOAD_ERR_OK) {
     exit;
 }
 
-// Kiểm tra kích thước file (tối đa 5MB)
-if ($file['size'] > 5 * 1024 * 1024) {
-    echo json_encode(['status' => 'error', 'message' => 'File vượt quá giới hạn 5MB.']);
-    exit;
-}
-
-// ✅ KIỂM TRA MIME TYPE THỰC TẾ
+$allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/svg+xml'];
 $finfo = finfo_open(FILEINFO_MIME_TYPE);
 $mimeType = finfo_file($finfo, $file['tmp_name']);
 finfo_close($finfo);
 
-$allowedTypes = [
-    'image/jpeg' => 'jpg',
-    'image/png' => 'png', 
-    'image/gif' => 'gif',
-    'image/webp' => 'webp',
-    'image/svg+xml' => 'svg'
-];
-
-if (!isset($allowedTypes[$mimeType])) {
-    echo json_encode([
-        'status' => 'error', 
-        'message' => 'Định dạng file không được hỗ trợ. Chỉ chấp nhận: JPG, PNG, GIF, WEBP, SVG'
-    ]);
+if (!in_array($mimeType, $allowedTypes)) {
+    echo json_encode(['status' => 'error', 'message' => 'Định dạng file không được hỗ trợ (Chỉ chấp nhận JPG, PNG, GIF, WEBP, SVG)']);
     exit;
 }
 
-// Tạo thư mục uploads nếu chưa có
+// Tạo thư mục uploads trong frontend/assets/images/uploads nếu chưa có
 $uploadDir = __DIR__ . '/../frontend/assets/images/uploads/';
 if (!is_dir($uploadDir)) {
-    mkdir($uploadDir, 0755, true);
+    mkdir($uploadDir, 0777, true);
 }
 
-$ext = $allowedTypes[$mimeType];
-$newFilename = 'img_' . date('Ymd_His') . '_' . rand(1000, 9999) . '.' . $ext;
+$ext = pathinfo($file['name'], PATHINFO_EXTENSION);
+$newFilename = 'img_' . date('Ymd_His') . '_' . rand(1000, 9999) . '.' . strtolower($ext);
 $targetPath = $uploadDir . $newFilename;
 
 if (move_uploaded_file($file['tmp_name'], $targetPath)) {
-    $relativeUrl = 'assets/images/uploads/' . $newFilename;
+    $relativeUrl = '../frontend/assets/images/uploads/' . $newFilename;
     echo json_encode([
         'status' => 'success',
-        'url'    => '../frontend/' . $relativeUrl,
+        'url'    => $relativeUrl,
         'full_url' => $relativeUrl,
     ]);
 } else {

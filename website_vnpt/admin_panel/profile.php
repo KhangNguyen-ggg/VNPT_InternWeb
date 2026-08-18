@@ -161,13 +161,13 @@ require_once __DIR__ . '/header.php';
 
                     <div class="mb-3">
                         <label class="form-label fw-semibold small">Tải lên Ảnh Đại Diện mới (từ máy tính)</label>
-                        <input type="file" name="avatar_file" class="form-control form-control-sm" accept="image/*">
+                        <input type="file" name="avatar_file" id="avatarFileInput" class="form-control form-control-sm" accept="image/*">
                         <div class="form-text">Hỗ trợ các định dạng: JPG, PNG, WEBP, GIF (Tối đa 5MB).</div>
                     </div>
 
                     <div class="mb-3">
                         <label class="form-label fw-semibold small">Hoặc Nhập Đường Dẫn URL Ảnh Đại Diện</label>
-                        <input type="url" name="hinh_anh_url" class="form-control form-control-sm" placeholder="https://example.com/avatar.jpg" value="<?= htmlspecialchars($me['hinh_anh_url'] ?? '') ?>">
+                        <input type="text" name="hinh_anh_url" id="hinh_anh_url" class="form-control form-control-sm" placeholder="uploads/avatars/avatar.jpg" value="<?= htmlspecialchars($me['hinh_anh_url'] ?? '') ?>">
                     </div>
 
                     <button type="submit" class="btn btn-primary fw-bold">
@@ -204,5 +204,30 @@ require_once __DIR__ . '/header.php';
         </div>
     </div>
 </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const avatarInput = document.getElementById('avatarFileInput');
+    const urlInput = document.getElementById('hinh_anh_url');
+    const avatarPreview = document.getElementById('avatarPreview');
+    const avatarFallback = document.getElementById('avatarFallback');
+
+    if (avatarInput) {
+        avatarInput.addEventListener('change', function(e) {
+            if (this.files && this.files[0]) {
+                const file = this.files[0];
+                if (urlInput) {
+                    urlInput.value = 'uploads/avatars/' + file.name;
+                }
+                if (avatarPreview) {
+                    avatarPreview.src = URL.createObjectURL(file);
+                    avatarPreview.style.display = 'block';
+                    if (avatarFallback) avatarFallback.classList.add('d-none');
+                }
+            }
+        });
+    }
+});
+</script>
 
 <?php require_once __DIR__ . '/footer.php'; ?>

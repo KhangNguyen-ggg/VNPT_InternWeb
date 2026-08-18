@@ -5,22 +5,62 @@
 ## 📁 Cấu trúc thư mục
 
 ```
-website_vnpt1/
-├── admin_panel/                # PHP Admin Panel (legacy)
+website_vnpt/
 ├── backend/                    # Node.js/Express backend
-│   ├── api/                    # API routes and controllers
-│   └── db/                     # Database schema, seeds, connection helpers
+│   ├── api/
+│   │   ├── admin.js            # API quản trị (stats, users, products, orders)
+│   │   ├── auth.js             # Đăng ký / Đăng nhập / Me (JWT)
+│   │   ├── auth-mw.js          # Middleware xác thực JWT
+│   │   ├── cart.js             # Giỏ hàng
+│   │   ├── orders.js           # Đơn hàng / Checkout
+│   │   ├── products.js         # Sản phẩm / Dịch vụ
+│   │   ├── shape.js            # Helper format dữ liệu
+│   │   ├── pages.php           # PHP API trang tĩnh
+│   │   └── search.php          # PHP API tìm kiếm
+│   ├── db/
+│   │   ├── db.js               # MySQL connection pool (Node.js)
+│   │   ├── database.php        # MySQL connection (PHP)
+│   │   ├── schema.sql          # Schema gốc (webbt_fullstack2)
+│   │   ├── seed.sql            # Seed data gốc
+│   │   └── website_vnpt.sql    # Schema gốc (phpMyAdmin export)
+│   ├── createAdmin.js          # Script tạo tài khoản admin
+│   └── server.js               # Entry point Node.js server
+│
 ├── frontend/                   # Website frontend (PHP + Vanilla JS)
-│   ├── assets/                 # Images, styles, fonts
-│   └── js/                     # Client-side JavaScript
-├── uploads/                    # Media uploads (product/user images)
-├── node_modules/               # Dependencies (do NOT commit)
-├── .env                        # Local env config (not committed)
-├── .env.example                # Example env file
-├── package.json                # Node.js dependencies & scripts
-├── package-lock.json
+│   ├── assets/
+│   │   ├── images/             # Hình ảnh (img01.jpg ... img10.jpg)
+│   │   └── style.css           # CSS toàn bộ website
+│   ├── components/
+│   │   ├── header.php          # Header + Navbar
+│   │   ├── body.php            # Body content
+│   │   └── footer.php          # Footer + Modals + Cart sidebar
+│   ├── js/
+│   │   ├── admin.js            # Module Admin Panel (JS)
+│   │   ├── api.js              # API client (fetch wrapper)
+│   │   ├── auth.js             # Đăng nhập / Đăng ký
+│   │   ├── carousel.js         # Slider/Carousel
+│   │   ├── cart.js             # Giỏ hàng
+│   │   ├── chat.js             # Chatbot AI Gemini
+│   │   ├── main.js             # Main entry point
+│   │   ├── pages.js            # Trang chi tiết sản phẩm
+│   │   └── search.js           # Tìm kiếm
+│   └── index.php               # Trang chủ
+│
+├── admin_panel/                # PHP Admin Panel (VNPT_Management)
+│   ├── index.php               # Dashboard: thống kê tổng quan
+│   ├── admins.php              # Quản lý Quản trị viên (CRUD)
+│   ├── customers.php           # Quản lý Khách hàng (CRUD)
+│   ├── db.php                  # Kết nối PDO → website_vnpt (merged)
+│   ├── header.php              # Layout header + sidebar
+│   └── footer.php              # Layout footer
+│
+├── database/
+│   └── merged_database.sql     # ⭐ DATABASE MERGED (dùng file này!)
+│
+├── .env.example                # Mẫu cấu hình môi trường
 ├── .gitignore
-└── README.md
+├── package.json                # Node.js dependencies
+└── README.md                   # File này
 ```
 
 ---

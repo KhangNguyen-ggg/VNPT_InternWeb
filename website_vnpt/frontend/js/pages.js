@@ -526,7 +526,7 @@
                     <li>Cam kết SLA Uptime 99.99%</li>
                   </ul>
                 </div>
-                <button class="btn-add-cart" data-id="SP004" style="width: 100%; background: #0066CC; color: white; border: none; padding: 12px; border-radius: 12px; font-weight: 700; font-size: 0.9rem; cursor: pointer; transition: 0.2s;">
+                <button class="btn-add-cart" data-id="cloud-doanh-nghiep-sme" data-name="Cloud Doanh Nghiệp (SME)" data-price="1800000" data-icon="cloud" data-color="#0066CC" style="width: 100%; background: #0066CC; color: white; border: none; padding: 12px; border-radius: 12px; font-weight: 700; font-size: 0.9rem; cursor: pointer; transition: 0.2s;">
                   <i data-lucide="shopping-cart"></i> Đăng ký gói này
                 </button>
               </div>
@@ -546,7 +546,7 @@
                     <li>Bảo mật cách ly Tường lửa VPS</li>
                   </ul>
                 </div>
-                <button class="btn-add-cart" data-id="SP001" style="width: 100%; background: linear-gradient(135deg, #0066CC, #00AAFF); color: white; border: none; padding: 12px; border-radius: 12px; font-weight: 700; font-size: 0.9rem; cursor: pointer; transition: 0.2s;">
+                <button class="btn-add-cart" data-id="cloud-enterprise" data-name="Cloud Enterprise" data-price="2500000" data-icon="cloud" data-color="#00AAFF" style="width: 100%; background: linear-gradient(135deg, #0066CC, #00AAFF); color: white; border: none; padding: 12px; border-radius: 12px; font-weight: 700; font-size: 0.9rem; cursor: pointer; transition: 0.2s;">
                   <i data-lucide="zap"></i> Đăng ký ngay
                 </button>
               </div>
@@ -565,7 +565,7 @@
                     <li>Hỗ trợ kỹ thuật 24/7/365 Dedicated</li>
                   </ul>
                 </div>
-                <button class="btn-add-cart" data-id="SP007" style="width: 100%; background: #0F172A; color: white; border: none; padding: 12px; border-radius: 12px; font-weight: 700; font-size: 0.9rem; cursor: pointer; transition: 0.2s;">
+                <button class="btn-add-cart" data-id="cloud-high-spec" data-name="Cloud High-Spec (Y tế/Giáo dục)" data-price="7500000" data-icon="server" data-color="#0F172A" style="width: 100%; background: #0F172A; color: white; border: none; padding: 12px; border-radius: 12px; font-weight: 700; font-size: 0.9rem; cursor: pointer; transition: 0.2s;">
                   <i data-lucide="shopping-cart"></i> Đăng ký gói này
                 </button>
               </div>
@@ -587,7 +587,7 @@
                   <p style="font-size: 0.85rem; color: #64748B; margin: 0 0 10px;">Bóc tách dữ liệu giấy tờ chính xác 99.8%</p>
                   <div style="font-size: 1.35rem; font-weight: 900; color: #0066CC;">3.200.000 ₫ <span style="font-size: 0.8rem; font-weight: 600; color: #94A3B8;">/tháng</span></div>
                 </div>
-                <button class="btn-add-cart" data-id="SP003" style="background: #0066CC; color: white; border: none; padding: 10px 20px; border-radius: 10px; font-weight: 700; font-size: 0.85rem; cursor: pointer;">
+                <button class="btn-add-cart" data-id="vnpt-ai-ocr" data-name="VNPT AI OCR &amp; Tự động hóa" data-price="3200000" data-icon="cpu" data-color="#0066CC" style="background: #0066CC; color: white; border: none; padding: 10px 20px; border-radius: 10px; font-weight: 700; font-size: 0.85rem; cursor: pointer;">
                   <i data-lucide="shopping-cart"></i> Mua ngay
                 </button>
               </div>
@@ -598,7 +598,7 @@
                   <p style="font-size: 0.85rem; color: #64748B; margin: 0 0 10px;">Chống tấn công WAF &amp; Anti-DDoS 100Gbps</p>
                   <div style="font-size: 1.35rem; font-weight: 900; color: #16A34A;">1.800.000 ₫ <span style="font-size: 0.8rem; font-weight: 600; color: #94A3B8;">/tháng</span></div>
                 </div>
-                <button class="btn-add-cart" data-id="SP002" style="background: #16A34A; color: white; border: none; padding: 10px 20px; border-radius: 10px; font-weight: 700; font-size: 0.85rem; cursor: pointer;">
+                <button class="btn-add-cart" data-id="vnpt-soc-security" data-name="VNPT Bảo mật &amp; An ninh mạng SOC 24/7" data-price="1800000" data-icon="shield-check" data-color="#16A34A" style="background: #16A34A; color: white; border: none; padding: 10px 20px; border-radius: 10px; font-weight: 700; font-size: 0.85rem; cursor: pointer;">
                   <i data-lucide="shopping-cart"></i> Mua ngay
                 </button>
               </div>

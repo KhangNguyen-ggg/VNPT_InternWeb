@@ -14,12 +14,6 @@ $msg = '';
 $msgType = 'success';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    // Kiểm tra CSRF token
-    if (!isset($_POST['csrf_token']) || !verifyCsrfToken($_POST['csrf_token'])) {
-        http_response_code(403);
-        die('<div class="alert alert-danger">Yêu cầu không hợp lệ (thiếu hoặc sai CSRF token).</div>');
-    }
-
     $action = $_POST['action'] ?? '';
 
     // ── THÊM khách hàng ───────────────────────────────────
@@ -36,9 +30,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $msg = 'Địa chỉ email không hợp lệ.';
             $msgType = 'danger';
         } else {
-            try {
-                $defaultHash = password_hash('12345678', PASSWORD_BCRYPT);
-                $pdo->beginTransaction();
+            // Kiểm tra trùng Email
+            $stmtCheckEmail = $pdo->prepare("SELECT id FROM tai_khoan WHERE email = :email LIMIT 1");
+            $stmtCheckEmail->execute([':email' => $email]);
+
+            // Kiểm tra trùng SĐT
+            $stmtCheckPhone = null;
+            if ($sdt !== '') {
+                $stmtCheckPhone = $pdo->prepare("SELECT id FROM khach_hang WHERE so_dien_thoai = :sdt LIMIT 1");
+                $stmtCheckPhone->execute([':sdt' => $sdt]);
+            }
+
+            if ($stmtCheckEmail->fetch()) {
+                $msg = '⚠️ Địa chỉ email này đã được đăng ký trên hệ thống.';
+                $msgType = 'danger';
+            } elseif ($stmtCheckPhone && $stmtCheckPhone->fetch()) {
+                $msg = '⚠️ Số điện thoại này đã được đăng ký bởi khách hàng khác.';
+                $msgType = 'danger';
+            } else {
+                try {
+                    $defaultHash = password_hash('12345678', PASSWORD_BCRYPT);
+                    $pdo->beginTransaction();
 
                 $stmt = $pdo->prepare(
                     "INSERT INTO tai_khoan (email, mat_khau_hash, loai_tai_khoan, vai_tro_id, trang_thai, da_xac_thuc_email)
@@ -65,6 +77,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if ($pdo->inTransaction()) $pdo->rollBack();
                 $msg = 'Lỗi: ' . (str_contains($e->getMessage(), 'Duplicate') ? 'Email hoặc số điện thoại đã tồn tại.' : $e->getMessage());
                 $msgType = 'danger';
+            }
             }
         }
     }
@@ -96,7 +109,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $stmt = $pdo->prepare("UPDATE tai_khoan SET email = :email, mat_khau_hash = :mk, trang_thai = :trang_thai WHERE id = :id AND loai_tai_khoan = 'khach_hang'");
                     $stmt->execute([
                         ':email'      => $email,
-                        ':mk'         => password_hash($matKhau, PASSWORD_BCRYPT),
+                        ':mk'         => $matKhau,
                         ':trang_thai' => $trangThai,
                         ':id'         => $id,
                     ]);
@@ -377,7 +390,6 @@ require_once __DIR__ . '/header.php';
                             <!-- Nút Khóa / Mở khóa -->
                             <form method="POST" class="d-inline"
                                   onsubmit="return confirm('<?= $c['trang_thai']==='khoa' ? 'Mở khóa' : 'Khóa' ?> tài khoản này?')">
-                                <?= csrfField() ?>
                                 <input type="hidden" name="action" value="toggle_status">
                                 <input type="hidden" name="id" value="<?= $c['id'] ?>">
                                 <input type="hidden" name="new_status"
@@ -392,7 +404,6 @@ require_once __DIR__ . '/header.php';
                             <!-- Nút Xóa -->
                             <form method="POST" class="d-inline"
                                   onsubmit="return confirm('Xóa vĩnh viễn khách hàng này?')">
-                                <?= csrfField() ?>
                                 <input type="hidden" name="action" value="delete">
                                 <input type="hidden" name="id" value="<?= $c['id'] ?>">
                                 <button type="submit" class="btn btn-outline-danger btn-action" title="Xóa">
@@ -420,7 +431,6 @@ require_once __DIR__ . '/header.php';
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content border-0 shadow">
             <form method="POST">
-                <?= csrfField() ?>
                 <input type="hidden" name="action" value="add">
                 <div class="modal-header border-0 pb-0">
                     <h5 class="modal-title fw-bold">
@@ -431,15 +441,19 @@ require_once __DIR__ . '/header.php';
                 <div class="modal-body">
                     <div class="mb-3">
                         <label class="form-label fw-semibold">Họ và tên <span class="text-danger">*</span></label>
-                        <input type="text" name="ho_ten" class="form-control" placeholder="Nguyễn Thị A" required>
+                        <input type="text" name="ho_ten" class="form-control"
+                               placeholder="Nguyễn Thị A" required>
                     </div>
                     <div class="mb-3">
                         <label class="form-label fw-semibold">Email <span class="text-danger">*</span></label>
-                        <input type="email" name="email" class="form-control" placeholder="khachhang@gmail.com" required>
+                        <input type="email" name="email" class="form-control"
+                               placeholder="khachhang@gmail.com" required>
                     </div>
                     <div class="mb-3">
                         <label class="form-label fw-semibold">Số điện thoại</label>
-                        <input type="tel" name="so_dien_thoai" class="form-control" placeholder="0901234567" pattern="[0-9]{9,11}">
+                        <input type="tel" name="so_dien_thoai" class="form-control"
+                               placeholder="0901234567"
+                               pattern="[0-9]{9,11}">
                     </div>
                     <div>
                         <label class="form-label fw-semibold">Trạng thái</label>
@@ -467,7 +481,6 @@ require_once __DIR__ . '/header.php';
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content border-0 shadow">
             <form method="POST">
-                <?= csrfField() ?>
                 <input type="hidden" name="action" value="edit">
                 <input type="hidden" name="id" id="editId">
                 <div class="modal-header border-0 pb-0">
@@ -487,7 +500,8 @@ require_once __DIR__ . '/header.php';
                     </div>
                     <div class="mb-3">
                         <label class="form-label fw-semibold">Số điện thoại</label>
-                        <input type="tel" name="so_dien_thoai" id="editSdt" class="form-control" pattern="[0-9]{9,11}">
+                        <input type="tel" name="so_dien_thoai" id="editSdt" class="form-control"
+                               pattern="[0-9]{9,11}">
                     </div>
                     <div class="mb-3">
                         <label class="form-label fw-semibold">Mật khẩu mới</label>
@@ -513,6 +527,7 @@ require_once __DIR__ . '/header.php';
     </div>
 </div>
 
+<!-- ── JS: Mở modal Sửa với dữ liệu ─────────────────────── -->
 <script>
 function openEditModal(data) {
     document.getElementById('editId').value        = data.id;

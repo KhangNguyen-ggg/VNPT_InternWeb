@@ -6,11 +6,11 @@ try {
     $db = new Database();
 
     $rows = $db->select("
-        SELECT id, ho_ten_nguoi_danh_gia, chuc_vu_cong_ty, ten_dich_vu, so_sao, tieu_de, noi_dung, phan_hoi_admin, ngay_phan_hoi_admin, created_at
+        SELECT id, khach_hang_id, ho_ten_nguoi_danh_gia, chuc_vu_cong_ty, ten_dich_vu, so_sao, tieu_de, noi_dung, phan_hoi_admin, ngay_phan_hoi_admin, created_at
           FROM danh_gia_san_pham
          WHERE trang_thai_duyet = 'da_duyet'
       ORDER BY created_at DESC
-         LIMIT 20
+         LIMIT 30
     ");
 
     $testimonials = array_map(function($r) {
@@ -18,6 +18,7 @@ try {
         $initials = mb_strtoupper(mb_substr($name, 0, 2, 'UTF-8'));
         return [
             'id' => (int)$r['id'],
+            'khach_hang_id' => $r['khach_hang_id'] ? (int)$r['khach_hang_id'] : null,
             'name' => $name,
             'initials' => $initials,
             'company' => $r['chuc_vu_cong_ty'] ?: 'Đối tác Doanh nghiệp',

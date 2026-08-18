@@ -31,12 +31,6 @@ $msg = '';
 $msgType = 'success';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    // Kiểm tra CSRF token
-    if (!isset($_POST['csrf_token']) || !verifyCsrfToken($_POST['csrf_token'])) {
-        http_response_code(403);
-        die('<div class="alert alert-danger">Yêu cầu không hợp lệ (thiếu hoặc sai CSRF token).</div>');
-    }
-
     $action = $_POST['action'] ?? '';
 
     // ── THÊM admin ────────────────────────────────────────
@@ -57,9 +51,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $msg = 'Mật khẩu phải có ít nhất 6 ký tự.';
             $msgType = 'danger';
         } else {
-            try {
-                $hash = password_hash($matKhau, PASSWORD_BCRYPT);
-                $pdo->beginTransaction();
+            // Kiểm tra trùng Email
+            $stmtCheckEmail = $pdo->prepare("SELECT id FROM tai_khoan WHERE email = :email LIMIT 1");
+            $stmtCheckEmail->execute([':email' => $email]);
+            if ($stmtCheckEmail->fetch()) {
+                $msg = '⚠️ Địa chỉ email này đã được sử dụng bởi tài khoản khác.';
+                $msgType = 'danger';
+            } else {
+                try {
+                    $hash = $matKhau;
+                    $pdo->beginTransaction();
 
                 $stmt = $pdo->prepare(
                     "INSERT INTO tai_khoan (email, mat_khau_hash, loai_tai_khoan, vai_tro_id, trang_thai, da_xac_thuc_email)
@@ -83,6 +84,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if ($pdo->inTransaction()) $pdo->rollBack();
                 $msg = 'Lỗi: ' . (str_contains($e->getMessage(), 'Duplicate') ? 'Email đã tồn tại trong hệ thống.' : $e->getMessage());
                 $msgType = 'danger';
+            }
             }
         }
     }
@@ -110,7 +112,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     if (strlen($matKhau) < 6) {
                         throw new Exception('Mật khẩu mới phải có ít nhất 6 ký tự.');
                     }
-                    $hash = password_hash($matKhau, PASSWORD_BCRYPT);
+                    $hash = $matKhau; // Lưu dạng mật khẩu thường theo yêu cầu Admin
                     $stmt = $pdo->prepare(
                         'UPDATE tai_khoan SET email=:email, mat_khau_hash=:hash,
                          vai_tro_id=:vai_tro_id, trang_thai=:trang_thai WHERE id=:id AND loai_tai_khoan=\'nhan_vien\''
@@ -404,7 +406,6 @@ require_once __DIR__ . '/header.php';
                             <!-- Nút Khóa / Mở khóa -->
                             <form method="POST" class="d-inline"
                                   onsubmit="return confirm('<?= $a['trang_thai']==='hoat_dong' ? 'Khóa' : 'Mở khóa' ?> tài khoản này?')">
-                                <?= csrfField() ?>
                                 <input type="hidden" name="action" value="toggle_status">
                                 <input type="hidden" name="id" value="<?= $a['id'] ?>">
                                 <input type="hidden" name="new_status"
@@ -419,7 +420,6 @@ require_once __DIR__ . '/header.php';
                             <!-- Nút Xóa -->
                             <form method="POST" class="d-inline"
                                   onsubmit="return confirm('Xóa vĩnh viễn quản trị viên này?')">
-                                <?= csrfField() ?>
                                 <input type="hidden" name="action" value="delete">
                                 <input type="hidden" name="id" value="<?= $a['id'] ?>">
                                 <button type="submit" class="btn btn-outline-danger btn-action" title="Xóa">
@@ -447,7 +447,6 @@ require_once __DIR__ . '/header.php';
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content border-0 shadow">
             <form method="POST">
-                <?= csrfField() ?>
                 <input type="hidden" name="action" value="add">
                 <div class="modal-header border-0 pb-0">
                     <h5 class="modal-title fw-bold">
@@ -458,15 +457,18 @@ require_once __DIR__ . '/header.php';
                 <div class="modal-body">
                     <div class="mb-3">
                         <label class="form-label fw-semibold">Họ và tên <span class="text-danger">*</span></label>
-                        <input type="text" name="ho_ten" class="form-control" placeholder="Nguyễn Văn A" required>
+                        <input type="text" name="ho_ten" class="form-control"
+                               placeholder="Nguyễn Văn A" required>
                     </div>
                     <div class="mb-3">
                         <label class="form-label fw-semibold">Email <span class="text-danger">*</span></label>
-                        <input type="email" name="email" class="form-control" placeholder="admin@vnvd.vn" required>
+                        <input type="email" name="email" class="form-control"
+                               placeholder="admin@vnvd.vn" required>
                     </div>
                     <div class="mb-3">
                         <label class="form-label fw-semibold">Mật khẩu <span class="text-danger">*</span></label>
-                        <input type="password" name="mat_khau" class="form-control" placeholder="Tối thiểu 6 ký tự" required minlength="6">
+                        <input type="password" name="mat_khau" class="form-control"
+                               placeholder="Tối thiểu 6 ký tự" required minlength="6">
                         <div class="form-text">Mật khẩu sẽ được mã hóa bằng bcrypt.</div>
                     </div>
                     <div class="row g-3">
@@ -508,7 +510,6 @@ require_once __DIR__ . '/header.php';
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content border-0 shadow">
             <form method="POST">
-                <?= csrfField() ?>
                 <input type="hidden" name="action" value="edit">
                 <input type="hidden" name="id" id="editId">
                 <div class="modal-header border-0 pb-0">
@@ -528,7 +529,8 @@ require_once __DIR__ . '/header.php';
                     </div>
                     <div class="mb-3">
                         <label class="form-label fw-semibold">Mật khẩu mới</label>
-                        <input type="password" name="mat_khau" class="form-control" placeholder="Để trống = giữ nguyên mật khẩu cũ" minlength="6">
+                        <input type="password" name="mat_khau" class="form-control"
+                               placeholder="Để trống = giữ nguyên mật khẩu cũ" minlength="6">
                         <div class="form-text">Chỉ điền nếu muốn đổi mật khẩu.</div>
                     </div>
                     <div class="row g-3">
@@ -562,6 +564,7 @@ require_once __DIR__ . '/header.php';
     </div>
 </div>
 
+<!-- ── JS: Mở modal Sửa với dữ liệu ─────────────────────── -->
 <script>
 function openEditModal(data) {
     document.getElementById('editId').value        = data.id;

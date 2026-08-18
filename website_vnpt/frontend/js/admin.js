@@ -1,33 +1,16 @@
 /**
  * VNVD — Admin Entry Helper
- * Chuyển hướng an toàn kèm Token sang hệ thống Admin Panel (PHP + MySQL).
+ * Khi người dùng nhấn "Quản trị hệ thống", chuyển hướng trực tiếp đến hệ thống Quản trị Admin Panel (PHP + MySQL).
  */
 (function () {
   'use strict';
 
   function handleAdminClick(e) {
     if (e) e.preventDefault();
-    
-    // Lấy Token JWT hiện tại
-    const token = window.VNVDApi ? window.VNVDApi.getToken() : null;
-
-    if (token) {
-      // Tạo Form ẩn để POST token sang login.php (Không lộ trên URL)
-      const form = document.createElement('form');
-      form.method = 'POST';
-      form.action = '../admin_panel/login.php';
-
-      const inputToken = document.createElement('input');
-      inputToken.type = 'hidden';
-      inputToken.name = 'auto_login_token';
-      inputToken.value = token;
-
-      form.appendChild(inputToken);
-      document.body.appendChild(form);
-      form.submit();
-    } else {
-      window.location.href = '../admin_panel/login.php';
-    }
+    const user = window.VNVDAuth ? window.VNVDAuth.getCurrentUser() : null;
+    const email = user ? (user.email || '') : '';
+    const targetUrl = email ? `../admin_panel/index.php?user_email=${encodeURIComponent(email)}` : '../admin_panel/index.php';
+    window.location.href = targetUrl;
   }
 
   document.addEventListener('DOMContentLoaded', () => {

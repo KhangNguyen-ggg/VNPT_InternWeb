@@ -199,7 +199,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     addUserMessage(trimmed);
     inputEl.value = '';
-    quickReplies?.remove();
+    if (quickReplies) quickReplies.style.display = 'none';
 
     history.push({ role: 'user', text: trimmed });
     if (history.length > MAX_HISTORY) history.splice(0, history.length - MAX_HISTORY);
@@ -230,6 +230,7 @@ document.addEventListener('DOMContentLoaded', () => {
     isOpen = true;
     windowEl.classList.add('open');
     windowEl.style.display = 'flex';
+    if (quickReplies && history.length === 0) quickReplies.style.display = 'flex';
     setTimeout(() => {
       windowEl.style.opacity = '1';
       windowEl.style.visibility = 'visible';

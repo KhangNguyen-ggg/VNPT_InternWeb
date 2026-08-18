@@ -25,18 +25,59 @@ document.addEventListener('DOMContentLoaded', function() {
     const paymentSuccessModal = document.getElementById('paymentSuccessModal');
     const closePaymentSuccessBtn = document.getElementById('closePaymentSuccess');
 
+    function safeShowToast(msg, isError) {
+        if (typeof window.showToast === 'function') {
+            window.showToast(msg, isError);
+            return;
+        }
+        let dynamicToast = document.getElementById('vnvdDynamicToast');
+        if (!dynamicToast) {
+            dynamicToast = document.createElement('div');
+            dynamicToast.id = 'vnvdDynamicToast';
+            dynamicToast.style.cssText = 'position:fixed; bottom:28px; left:50%; transform:translateX(-50%) translateY(20px); z-index:9999999; background:#0F172A; color:#FFFFFF; padding:14px 24px; border-radius:14px; font-weight:600; font-size:14px; box-shadow:0 12px 35px rgba(0,0,0,0.35); display:flex; align-items:center; gap:10px; opacity:0; transition:all 0.3s cubic-bezier(0.16, 1, 0.3, 1); pointer-events:none; white-space:nowrap;';
+            document.body.appendChild(dynamicToast);
+        }
+        const cleanMsg = String(msg || '').replace(/^(⚠️|✅|\s)+/u, '').trim();
+        const icon = isError ? '⚠️ ' : '✅ ';
+        dynamicToast.innerHTML = icon + cleanMsg;
+        dynamicToast.style.opacity = '1';
+        dynamicToast.style.transform = 'translateX(-50%) translateY(0)';
+        clearTimeout(dynamicToast._timer);
+        dynamicToast._timer = setTimeout(() => {
+            dynamicToast.style.opacity = '0';
+            dynamicToast.style.transform = 'translateX(-50%) translateY(20px)';
+        }, 3500);
+    }
+
     function openCart() {
-        if(cartSidebar) cartSidebar.classList.add('open');
-        if(cartOverlay) cartOverlay.classList.add('active');
+        const cartSidebarEl = document.getElementById('cartSidebar') || cartSidebar;
+        const cartOverlayEl = document.getElementById('cartOverlay') || cartOverlay;
+        if (cartSidebarEl) cartSidebarEl.classList.add('open');
+        if (cartOverlayEl) cartOverlayEl.classList.add('active');
         fetchCart(); 
     }
+    window.openCart = openCart;
 
     function closeCart() {
-        if(cartSidebar) cartSidebar.classList.remove('open');
-        if(cartOverlay) cartOverlay.classList.remove('active');
+        const cartSidebarEl = document.getElementById('cartSidebar') || cartSidebar;
+        const cartOverlayEl = document.getElementById('cartOverlay') || cartOverlay;
+        if (cartSidebarEl) cartSidebarEl.classList.remove('open');
+        if (cartOverlayEl) cartOverlayEl.classList.remove('active');
     }
+    window.closeCart = closeCart;
 
-    if (cartToggle) cartToggle.addEventListener('click', openCart);
+    if (cartToggle) {
+        cartToggle.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const cartSidebarEl = document.getElementById('cartSidebar') || cartSidebar;
+            if (cartSidebarEl && cartSidebarEl.classList.contains('open')) {
+                closeCart();
+            } else {
+                openCart();
+            }
+        });
+    }
     if (cartClose) cartClose.addEventListener('click', closeCart);
     if (cartOverlay) cartOverlay.addEventListener('click', closeCart);
 
@@ -272,29 +313,48 @@ document.addEventListener('DOMContentLoaded', function() {
 
     /* ---- Lắng nghe sự kiện Thêm sản phẩm vào giỏ từ toàn bộ giao diện ---- */
     document.addEventListener('click', async function(e) {
-        const addBtn = e.target.closest('.btn-add-cart, .btn-price, [data-action="add-cart"]');
-        if (!addBtn) return;
+        const addBtn = e.target.closest('.btn-add-cart, .btn-price, .btn-service, .btn-register, [data-action="add-cart"]') ||
+                       (e.target.closest('.service-card, .price-card, .product-card') ? e.target.closest('button, .btn-primary, .btn') : null);
+        
+        if (!addBtn || 
+            addBtn.id === 'openLogin' || 
+            addBtn.id === 'openRegister' || 
+            addBtn.closest('#authBtns') || 
+            addBtn.closest('.auth-btns') || 
+            addBtn.classList.contains('btn-open-consultation') || 
+            addBtn.id === 'logoutBtn' || 
+            addBtn.classList.contains('auth-link')) return;
 
         e.preventDefault();
 
         // 🟢 BẮT ĐIỀU KIỆN ĐĂNG NHẬP: Khi chưa đăng nhập thì KHÔNG THỂ thêm vào giỏ hàng
-        const isLoggedIn = (window.VNVDAuth && typeof window.VNVDAuth.getCurrentUser === 'function' && window.VNVDAuth.getCurrentUser()) ||
-                           (window.VNVDApi && typeof window.VNVDApi.getToken === 'function' && window.VNVDApi.getToken()) ||
-                           localStorage.getItem('vnvd_user') ||
-                           sessionStorage.getItem('vnvd_user');
+        const currentUser = (window.VNVDAuth && typeof window.VNVDAuth.getCurrentUser === 'function')
+                            ? window.VNVDAuth.getCurrentUser()
+                            : (JSON.parse(localStorage.getItem('vnvd_user') || sessionStorage.getItem('vnvd_user') || 'null'));
+
+        const isLoggedIn = !!(currentUser && (currentUser.email || currentUser.id));
 
         if (!isLoggedIn) {
-            showToast('⚠️ Vui lòng đăng nhập để đăng ký mua sản phẩm!');
-            const loginModal = document.getElementById('loginModal');
-            if (loginModal) {
-                loginModal.classList.add('open');
+            closeCart();
+            safeShowToast('⚠️ Vui lòng đăng nhập để đăng ký mua sản phẩm!', true);
+            if (typeof window.openLoginModal === 'function') {
+                window.openLoginModal();
+            } else {
+                const loginModal = document.getElementById('loginModal');
+                const modalOverlay = document.getElementById('modalOverlay');
+                if (loginModal) {
+                    loginModal.style.display = 'flex';
+                    loginModal.classList.add('open');
+                }
+                if (modalOverlay) modalOverlay.classList.add('active');
+                document.body.style.overflow = 'hidden';
             }
             return;
         }
 
-        const card = addBtn.closest('.service-card, .price-card, .card') || addBtn.parentElement;
-        const titleEl = card ? card.querySelector('h3, .price-plan-name, .card-title') : null;
-        const priceEl = card ? card.querySelector('.price-num, .card-meta, .price') : null;
+        const card = addBtn.closest('.service-card, .price-card, .card, .product-card') || addBtn.parentElement;
+        const titleEl = card ? card.querySelector('h3, .price-plan-name, .card-title, .product-title') : null;
+        const priceEl = card ? card.querySelector('.price-num, .card-meta, .price, .product-price') : null;
 
         const name = addBtn.getAttribute('data-name') || (titleEl ? titleEl.textContent.trim() : 'Dịch vụ số VNVD');
         const code = addBtn.getAttribute('data-id') || addBtn.getAttribute('data-code') || name.toLowerCase().replace(/\s+/g, '-');
@@ -320,7 +380,7 @@ document.addEventListener('DOMContentLoaded', function() {
         });
 
         if (existingInCart) {
-            showToast(`⚠️ Gói "${name}" đã có trong giỏ hàng!`);
+            safeShowToast(`⚠️ Gói "${name}" đã có trong giỏ hàng!`, true);
             openCart();
             return;
         }
@@ -330,11 +390,35 @@ document.addEventListener('DOMContentLoaded', function() {
             try {
                 await Api.addToCart(code, 1);
                 await fetchCart();
-                showToast(`🛒 Đã thêm gói "${name}" vào giỏ hàng!`);
+                safeShowToast(`🛒 Đã thêm gói "${name}" vào giỏ hàng!`);
                 openCart();
                 return;
             } catch (err) {
-                showToast(`⚠️ ${err.message || ('Gói "' + name + '" đã có trong giỏ hàng!')}`);
+                if (err.status === 401 || (err.message && err.message.toLowerCase().includes('đăng nhập'))) {
+                    if (isLoggedIn) {
+                        let cart = [];
+                        try { cart = JSON.parse(localStorage.getItem('vnvd_cart') || '[]'); } catch (_e) { cart = []; }
+                        const existIndex = cart.findIndex(it => (it.id || '').toString().toLowerCase() === code.toLowerCase() || (it.name || '').toString().toLowerCase() === name.toLowerCase());
+                        if (existIndex > -1) {
+                            cart[existIndex].qty = 1;
+                        } else {
+                            cart.push({ id: code, name, price, qty: 1, icon, color });
+                        }
+                        localStorage.setItem('vnvd_cart', JSON.stringify(cart));
+                        renderCart(cart);
+                        safeShowToast(`🛒 Đã thêm gói "${name}" vào giỏ hàng!`);
+                        openCart();
+                        return;
+                    }
+                    closeCart();
+                    if (Api) Api.setToken('');
+                    localStorage.removeItem('vnvd_user');
+                    sessionStorage.removeItem('vnvd_user');
+                    safeShowToast('⚠️ Vui lòng đăng nhập để đăng ký mua sản phẩm!', true);
+                    if (typeof window.openLoginModal === 'function') window.openLoginModal();
+                    return;
+                }
+                safeShowToast(`⚠️ ${err.message || ('Gói "' + name + '" đã có trong giỏ hàng!')}`, true);
                 await fetchCart();
                 openCart();
                 return;
@@ -360,7 +444,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
         localStorage.setItem('vnvd_cart', JSON.stringify(cart));
         renderCart(cart);
-        showToast(`🛒 Đã thêm gói "${name}" vào giỏ hàng!`);
+        safeShowToast(`🛒 Đã thêm gói "${name}" vào giỏ hàng!`);
         openCart();
     });
 

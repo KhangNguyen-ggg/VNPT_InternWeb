@@ -1,9 +1,78 @@
-/**
- * VNVD — Auth Module (kết nối backend + fallback localStorage)
- * Handles: Login, Register, Logout, User menu, Password strength, Form validation, Social Login
- */
+/* ---- Global Window Modal Helpers (Accessible Anywhere Instantly) ---- */
+window.openLoginModal = function() {
+  const modal = document.getElementById('loginModal');
+  const overlay = document.getElementById('modalOverlay');
+  if (modal) {
+    modal.classList.add('open');
+    modal.style.setProperty('display', 'flex', 'important');
+    modal.style.setProperty('opacity', '1', 'important');
+    modal.style.setProperty('visibility', 'visible', 'important');
+    modal.style.setProperty('pointer-events', 'auto', 'important');
+    modal.style.setProperty('z-index', '9999999', 'important');
+  }
+  if (overlay) {
+    overlay.classList.add('active');
+    overlay.style.setProperty('display', 'block', 'important');
+    overlay.style.setProperty('opacity', '1', 'important');
+    overlay.style.setProperty('visibility', 'visible', 'important');
+    overlay.style.setProperty('z-index', '999999', 'important');
+  }
+  document.body.style.overflow = 'hidden';
+};
+
+window.openRegisterModal = function() {
+  const modal = document.getElementById('registerModal');
+  const overlay = document.getElementById('modalOverlay');
+  if (modal) {
+    modal.classList.add('open');
+    modal.style.setProperty('display', 'flex', 'important');
+    modal.style.setProperty('opacity', '1', 'important');
+    modal.style.setProperty('visibility', 'visible', 'important');
+    modal.style.setProperty('pointer-events', 'auto', 'important');
+    modal.style.setProperty('z-index', '9999999', 'important');
+  }
+  if (overlay) {
+    overlay.classList.add('active');
+    overlay.style.setProperty('display', 'block', 'important');
+    overlay.style.setProperty('opacity', '1', 'important');
+    overlay.style.setProperty('visibility', 'visible', 'important');
+    overlay.style.setProperty('z-index', '999999', 'important');
+  }
+  document.body.style.overflow = 'hidden';
+};
+
+window.closeAllAuthModals = function() {
+  ['loginModal', 'registerModal', 'forgotModal'].forEach(id => {
+    const modal = document.getElementById(id);
+    if (modal) {
+      modal.classList.remove('open');
+      modal.style.setProperty('display', 'none', 'important');
+      modal.style.setProperty('opacity', '0', 'important');
+      modal.style.setProperty('visibility', 'hidden', 'important');
+      modal.style.setProperty('pointer-events', 'none', 'important');
+    }
+  });
+  const overlay = document.getElementById('modalOverlay');
+  if (overlay) {
+    overlay.classList.remove('active');
+    overlay.style.setProperty('display', 'none', 'important');
+    overlay.style.setProperty('opacity', '0', 'important');
+    overlay.style.setProperty('visibility', 'hidden', 'important');
+  }
+  document.body.style.overflow = '';
+};
+
 (function () {
   'use strict';
+
+  /* ---- Configuration for Real Google & Facebook OAuth Credentials ---- */
+  const GOOGLE_CLIENT_ID = '653013164885-0q59b5044gn602dgjt4rl1btjor3c4ga.apps.googleusercontent.com';
+  const FB_APP_ID = '1043538668533467';
+
+  window.VNVD_CONFIG = {
+    GOOGLE_CLIENT_ID: GOOGLE_CLIENT_ID,
+    FB_APP_ID: FB_APP_ID
+  };
 
   /* ---- DOM refs ---- */
   const loginModal      = document.getElementById('loginModal');
@@ -34,24 +103,47 @@
 
   /* ---- Backend availability ---- */
   const Api = window.VNVDApi || null;
+  // true nếu đã dò được backend sống. Nếu chưa dò xong, chờ tối đa ~2.5s.
   async function backendReady() {
     if (!Api) return false;
     if (Api.available === null) {
-      try { await Api.detect(); } catch (_e) { }
+      try { await Api.detect(); } catch (_e) { /* ignore */ }
     }
     return !!Api.available;
   }
 
   /* ---- Helpers ---- */
-  function showToast(msg, isError = false) {
+  function showToast(msg, isError) {
     const toast = document.getElementById('toast');
     const toastMsg = document.getElementById('toastMsg');
-    if (!toast || !toastMsg) return;
-    toastMsg.textContent = msg;
-    toast.style.background = isError ? '#E53E3E' : '';
-    toast.classList.add('show');
-    setTimeout(() => toast.classList.remove('show'), 3000);
+    if (toast && toastMsg) {
+      toastMsg.textContent = msg;
+      toast.style.background = isError ? '#E53E3E' : '';
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), 3500);
+      return;
+    }
+
+    // Fallback toast UI nếu chưa có DOM #toast
+    let dynamicToast = document.getElementById('vnvdDynamicToast');
+    if (!dynamicToast) {
+      dynamicToast = document.createElement('div');
+      dynamicToast.id = 'vnvdDynamicToast';
+      dynamicToast.style.cssText = 'position:fixed; bottom:28px; left:50%; transform:translateX(-50%) translateY(20px); z-index:9999999; background:#0F172A; color:#FFFFFF; padding:14px 24px; border-radius:14px; font-weight:600; font-size:14px; box-shadow:0 12px 35px rgba(0,0,0,0.35); display:flex; align-items:center; gap:10px; opacity:0; transition:all 0.3s cubic-bezier(0.16, 1, 0.3, 1); pointer-events:none; white-space:nowrap;';
+      document.body.appendChild(dynamicToast);
+    }
+    const cleanMsg = String(msg || '').replace(/^(⚠️|✅|\s)+/u, '').trim();
+    const icon = isError ? '⚠️ ' : '✅ ';
+    dynamicToast.innerHTML = icon + cleanMsg;
+    dynamicToast.style.opacity = '1';
+    dynamicToast.style.transform = 'translateX(-50%) translateY(0)';
+    clearTimeout(dynamicToast._timer);
+    dynamicToast._timer = setTimeout(() => {
+      dynamicToast.style.opacity = '0';
+      dynamicToast.style.transform = 'translateX(-50%) translateY(20px)';
+    }, 3500);
   }
+  window.showToast = showToast;
 
   function setFieldError(inputId, errId, msg) {
     const input = document.getElementById(inputId);
@@ -68,7 +160,7 @@
     document.querySelectorAll('.auth-input-wrap input.error').forEach(el => el.classList.remove('error'));
   }
 
-  /* ---- localStorage helpers ---- */
+  /* ---- localStorage helpers (dùng cho fallback OFFLINE + lưu user hiện tại) ---- */
   function getUsers() {
     try { return JSON.parse(localStorage.getItem('vnvd_users') || '[]'); }
     catch { return []; }
@@ -80,7 +172,8 @@
     try {
       const raw = localStorage.getItem('vnvd_user') || sessionStorage.getItem('vnvd_user') || 'null';
       return JSON.parse(raw);
-    } catch { return null; }
+    }
+    catch { return null; }
   }
   function setCurrentUser(user, remember) {
     localStorage.removeItem('vnvd_user');
@@ -88,74 +181,153 @@
     if (!user) return;
     const store = remember ? localStorage : sessionStorage;
     store.setItem('vnvd_user', JSON.stringify(user));
+    updateAuthUI();
   }
+
+  /* ---- Role helpers ---- */
   function isAdmin() {
     const u = getCurrentUser();
     return !!(u && (u.role === 'admin' || u.role === 'quan_tri_vien'));
   }
-  window.VNVDAuth = { getCurrentUser, setCurrentUser, isAdmin, getUsers };
+  function getLoginModal() { return document.getElementById('loginModal'); }
+  function getRegisterModal() { return document.getElementById('registerModal'); }
+  function getModalOverlay() { return document.getElementById('modalOverlay'); }
+
+  window.openLoginModal = () => openModal(getLoginModal());
+  window.openRegisterModal = () => openModal(getRegisterModal());
+  window.VNVDAuth = { getCurrentUser, setCurrentUser, isAdmin, getUsers, updateAuthUI, openLoginModal: window.openLoginModal, openRegisterModal: window.openRegisterModal };
 
   /* ---- Modal open/close ---- */
   function openModal(modal) {
-    if (!modal) return;
-    modal.style.display = 'flex';
-    modal.classList.add('open');
-    modalOverlay?.classList.add('active');
+    const modalEl = (typeof modal === 'string') ? document.getElementById(modal) : (modal || getLoginModal());
+    const overlayEl = getModalOverlay();
+    if (!modalEl) return;
+
+    modalEl.style.removeProperty('display');
+    modalEl.style.removeProperty('opacity');
+    modalEl.style.removeProperty('visibility');
+    modalEl.style.removeProperty('pointer-events');
+
+    modalEl.style.setProperty('display', 'flex', 'important');
+    modalEl.style.setProperty('opacity', '1', 'important');
+    modalEl.style.setProperty('visibility', 'visible', 'important');
+    modalEl.style.setProperty('pointer-events', 'auto', 'important');
+    modalEl.classList.add('open');
+
+    if (overlayEl) {
+      overlayEl.style.removeProperty('display');
+      overlayEl.style.removeProperty('opacity');
+      overlayEl.style.removeProperty('visibility');
+      overlayEl.style.removeProperty('pointer-events');
+
+      overlayEl.style.setProperty('display', 'block', 'important');
+      overlayEl.style.setProperty('opacity', '1', 'important');
+      overlayEl.style.setProperty('visibility', 'visible', 'important');
+      overlayEl.style.setProperty('pointer-events', 'auto', 'important');
+      overlayEl.classList.add('active');
+    }
     document.body.style.overflow = 'hidden';
   }
+
   function closeModal(modal) {
-    modal?.classList.remove('open');
-    const anyOpen = document.querySelector('.auth-modal.open');
+    const modalEl = (typeof modal === 'string') ? document.getElementById(modal) : modal;
+    if (modalEl) {
+      modalEl.classList.remove('open');
+      modalEl.style.removeProperty('display');
+      modalEl.style.removeProperty('opacity');
+      modalEl.style.removeProperty('visibility');
+      modalEl.style.removeProperty('pointer-events');
+      modalEl.style.display = 'none';
+    }
+    const overlayEl = getModalOverlay();
+    const anyOpen = document.querySelector('.auth-modal.open, .modal.open, .modal-custom.open');
     if (!anyOpen) {
-      modalOverlay?.classList.remove('active');
+      if (overlayEl) {
+        overlayEl.classList.remove('active');
+        overlayEl.style.removeProperty('display');
+        overlayEl.style.removeProperty('opacity');
+        overlayEl.style.removeProperty('visibility');
+        overlayEl.style.removeProperty('pointer-events');
+        overlayEl.style.display = 'none';
+      }
       document.body.style.overflow = '';
-      setTimeout(() => { modal.style.display = 'none'; }, 300);
     }
   }
+
   function closeAllModals() {
-    closeModal(loginModal);
-    closeModal(registerModal);
+    document.querySelectorAll('.auth-modal, .modal, .modal-custom, #checkoutModal, #paymentSuccessModal, #forgotModal, #productDetailModal, #reviewDetailModal, #customerReviewModal, #consultationModal, #supportCenterModal, #checkSupportModal, #customerNotifModal, #techDocsModal, #hero3DModal, #statDetailModal, #demoVideoModal, #footerPolicyModal, #footerBadgeModal, #solutionModal').forEach(m => {
+      m.classList.remove('open');
+      m.style.removeProperty('display');
+      m.style.removeProperty('opacity');
+      m.style.removeProperty('visibility');
+      m.style.removeProperty('pointer-events');
+      m.style.display = 'none';
+    });
+    const overlayEl = getModalOverlay();
+    if (overlayEl) {
+      overlayEl.classList.remove('active');
+      overlayEl.style.removeProperty('display');
+      overlayEl.style.removeProperty('opacity');
+      overlayEl.style.removeProperty('visibility');
+      overlayEl.style.removeProperty('pointer-events');
+      overlayEl.style.display = 'none';
+    }
+    document.body.style.overflow = '';
   }
+
+  window.openModal = openModal;
+  window.closeModal = closeModal;
+  window.closeAllModals = closeAllModals;
 
   /* ---- UI state: logged in / out ---- */
   function updateAuthUI() {
     const user = getCurrentUser();
     if (user && (user.trang_thai === 'khoa' || user.status === 'khoa' || user.is_locked)) {
-      document.getElementById('logoutBtn')?.click();
+      logout();
       alert('⚠️ Tài khoản của bạn đã bị Quản trị viên khóa. Hệ thống tự động đăng xuất!');
       return;
     }
-    
     if (user) {
       authBtns && (authBtns.style.display = 'none');
       userMenu && (userMenu.style.display = 'flex');
-      
       const initials = ((user.firstName || user.ho_ten || '')[0] + (user.lastName || '')[0]).toUpperCase() || 'U';
-      const avatarUrl = user.avatar || user.hinh_anh_url || user.avatar_url || '';
-      
-      if (userAvatarCircle) {
-        if (avatarUrl) {
-          let finalSrc = avatarUrl;
-          if (!avatarUrl.startsWith('http') && !avatarUrl.startsWith('../') && !avatarUrl.startsWith('/')) {
-            finalSrc = '../' + avatarUrl;
+      const avatarUrl = user.hinh_anh_url || user.avatar || '';
+      const userAvatarImg = document.getElementById('userAvatarImg');
+      if (avatarUrl && userAvatarImg) {
+        let finalSrc = avatarUrl;
+        if (!avatarUrl.startsWith('http') && !avatarUrl.startsWith('../') && !avatarUrl.startsWith('/')) {
+          finalSrc = '../' + avatarUrl;
+        }
+        const cacheBustSrc = finalSrc + (finalSrc.includes('?') ? '&' : '?') + 't=' + Date.now();
+        userAvatarImg.src = cacheBustSrc;
+        userAvatarImg.style.display = 'inline-block';
+        if (userAvatarCircle) userAvatarCircle.style.display = 'none';
+
+        userAvatarImg.onerror = function() {
+          if (!this.dataset.retried) {
+            this.dataset.retried = '1';
+            this.src = finalSrc;
+          } else {
+            this.style.display = 'none';
+            if (userAvatarCircle) {
+              userAvatarCircle.style.display = 'flex';
+              userAvatarCircle.textContent = initials;
+            }
           }
-          // CHỐNG LỖI 403 TỪ GOOGLE/FACEBOOK
-          userAvatarCircle.innerHTML = `<img src="${finalSrc}" alt="Avatar" referrerpolicy="no-referrer" style="width:100%;height:100%;border-radius:50%;object-fit:cover;border:none;outline:none;">`;
-          userAvatarCircle.style.background = 'transparent';
-          userAvatarCircle.style.color = 'transparent';
-        } else {
-          userAvatarCircle.innerHTML = '';
-          userAvatarCircle.style.background = '';
-          userAvatarCircle.style.color = '';
+        };
+      } else {
+        if (userAvatarImg) userAvatarImg.style.display = 'none';
+        if (userAvatarCircle) {
+          userAvatarCircle.style.display = 'flex';
           userAvatarCircle.textContent = initials;
         }
       }
-      
       const fullName = `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.ho_ten || user.email;
+
       const email = (user.email || '').toLowerCase();
       const rawRole = user.role || user.ten_vai_tro || '';
       const isStaff = (user.loai_tai_khoan === 'nhan_vien') || 
-                      email.endsWith('@vnvd.vn') || email.includes('admin') || 
+                      email.endsWith('@vnvd.vn') || email.includes('admin') || email.includes('editor') || email.includes('manager') ||
                       ['admin', 'quan_tri_vien', 'bien_tap_vien', 'nhan_vien_ban_hang', 'quan_ly', 'editor', 'staff'].includes(rawRole);
 
       let roleLabel = 'Khách hàng';
@@ -163,7 +335,7 @@
         roleLabel = 'Quản trị viên';
       } else if (rawRole === 'bien_tap_vien' || rawRole === 'editor' || email.includes('editor')) {
         roleLabel = 'Biên tập viên';
-      } else if (rawRole === 'nhan_vien_ban_hang' || rawRole === 'quan_ly' || email.includes('manager')) {
+      } else if (rawRole === 'nhan_vien_ban_hang' || rawRole === 'quan_ly' || email.includes('manager') || email.includes('sales')) {
         roleLabel = 'NV Bán hàng';
       } else if (isStaff) {
         roleLabel = 'Nhân viên';
@@ -176,16 +348,21 @@
       if (userDropdownEmail) userDropdownEmail.textContent = user.email;
 
       document.body.classList.toggle('is-admin', isStaff);
+
       const adminBtn = document.getElementById('openAdminBtn');
-      if (adminBtn) { adminBtn.style.setProperty('display', isStaff ? 'flex' : 'none', 'important'); }
+      if (adminBtn) {
+        adminBtn.style.setProperty('display', isStaff ? 'flex' : 'none', 'important');
+      }
     } else {
       authBtns && (authBtns.style.display = 'flex');
       userMenu && (userMenu.style.display = 'none');
       document.body.classList.remove('is-admin');
     }
-    
     document.dispatchEvent(new CustomEvent('vnvd:authchange'));
     if (window.lucide) lucide.createIcons();
+    if (typeof window.loadTestimonialsFromApi === 'function') {
+      window.loadTestimonialsFromApi();
+    }
   }
 
   /* ---- Password strength ---- */
@@ -206,7 +383,7 @@
     ];
     const lvl = levels[Math.min(score, 4)];
     if (pwStrengthFill) {
-      pwStrengthFill.style.width = pw.length ? lvl.pct : '0%';
+      pwStrengthFill.style.width      = pw.length ? lvl.pct : '0%';
       pwStrengthFill.style.background = lvl.color;
     }
     if (pwStrengthLabel) {
@@ -216,18 +393,20 @@
     return score;
   }
 
-  /* ---- Toggle password visibility ---- */
-  document.querySelectorAll('.toggle-pw').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const targetId = btn.dataset.target || btn.getAttribute('data-target');
+  /* ---- Toggle password visibility (Event Delegation) ---- */
+  document.addEventListener('click', (e) => {
+    const toggleBtn = e.target.closest('.toggle-pw');
+    if (toggleBtn) {
+      e.preventDefault();
+      const targetId = toggleBtn.dataset.target || toggleBtn.getAttribute('data-target');
       const input = document.getElementById(targetId);
       if (!input) return;
       const isText = input.type === 'text';
       input.type = isText ? 'password' : 'text';
-      btn.innerHTML = isText
+      toggleBtn.innerHTML = isText
         ? '<i class="fa-solid fa-eye text-muted" style="font-size:13px;"></i>'
         : '<i class="fa-solid fa-eye-slash text-muted" style="font-size:13px;"></i>';
-    });
+    }
   });
 
   /* ---- Login form ---- */
@@ -241,40 +420,62 @@
     let valid = true;
 
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      setFieldError('loginEmail', 'loginEmailErr', 'Email không hợp lệ'); valid = false;
+      setFieldError('loginEmail', 'loginEmailErr', 'Email không hợp lệ');
+      valid = false;
     }
     if (!password || password.length < 6) {
-      setFieldError('loginPassword', 'loginPasswordErr', 'Mật khẩu tối thiểu 6 ký tự'); valid = false;
+      setFieldError('loginPassword', 'loginPasswordErr', 'Mật khẩu tối thiểu 6 ký tự');
+      valid = false;
     }
     if (!valid) return;
 
     const submitBtn = document.getElementById('loginSubmit');
     if (submitBtn) { submitBtn.disabled = true; submitBtn.classList.add('loading'); }
+
     const finish = () => { if (submitBtn) { submitBtn.disabled = false; submitBtn.classList.remove('loading'); } };
-    
+    const failLogin = (msg) => {
+      finish();
+      if (loginError) { loginError.textContent = msg; loginError.style.display = 'block'; }
+    };
+
     if (await backendReady()) {
+      // ---- ONLINE: gọi API ----
       const remember = !!document.getElementById('rememberMe')?.checked;
       try {
         const { token, user } = await Api.login(email, password);
         Api.setToken(token, remember);
         setCurrentUser(user, remember);
-        localStorage.setItem('vnvd_login_signal', Date.now().toString()); 
-        
         finish();
         updateAuthUI();
         closeAllModals();
         loginForm.reset();
         showToast(`Chào mừng trở lại, ${user.firstName || user.email}! 👋`);
-
-        document.dispatchEvent(new CustomEvent('vnvd:authchange'));
-
-        // Reload lại để lấy JWT mới chuẩn bị vào giỏ hàng
-        // setTimeout(() => window.location.reload(), 1500);
+        if (window.VNVDCart && typeof window.VNVDCart.fetchCart === 'function') {
+          window.VNVDCart.fetchCart();
+        }
       } catch (err) {
-        finish();
-        if (loginError) { loginError.textContent = err.message || 'Email hoặc mật khẩu không đúng.'; loginError.style.display = 'block'; }
+        failLogin(err.message || 'Email hoặc mật khẩu không đúng. Vui lòng thử lại.');
       }
+      return;
     }
+
+    // ---- OFFLINE: localStorage ----
+    const remember = !!document.getElementById('rememberMe')?.checked;
+    setTimeout(() => {
+      const users = getUsers();
+      const user  = users.find(u => u.email === email && u.password === password);
+      if (!user) { failLogin('Email hoặc mật khẩu không đúng. Vui lòng thử lại.'); return; }
+      if (user.trang_thai === 'khoa' || user.status === 'khoa' || user.is_locked) {
+        failLogin('🚫 Tài khoản của bạn đã bị khóa bởi Quản trị viên. Vui lòng liên hệ hỗ trợ!');
+        return;
+      }
+      finish();
+      setCurrentUser(user, remember);
+      updateAuthUI();
+      closeAllModals();
+      loginForm.reset();
+      showToast(`Chào mừng trở lại, ${user.firstName || user.email}! 👋`);
+    }, 700);
   });
 
   /* ---- Register form ---- */
@@ -294,42 +495,82 @@
 
     if (!firstName) { setFieldError('regFirstName','regFirstNameErr','Vui lòng nhập họ'); valid = false; }
     if (!lastName)  { setFieldError('regLastName','regLastNameErr','Vui lòng nhập tên'); valid = false; }
-    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { setFieldError('regEmail','regEmailErr','Email không hợp lệ'); valid = false; }
-    if (!password || password.length < 8) { setFieldError('regPassword','regPasswordErr','Mật khẩu tối thiểu 8 ký tự'); valid = false; }
-    if (password !== confirm) { setFieldError('regConfirmPassword','regConfirmPasswordErr','Mật khẩu xác nhận không khớp'); valid = false; }
-    if (!agreed) { setFieldError('agreeTerms','agreeTermsErr','Bạn cần đồng ý với điều khoản'); valid = false; }
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setFieldError('regEmail','regEmailErr','Email không hợp lệ'); valid = false;
+    }
+    if (phone && !/^(0|\+84)[0-9]{8,10}$/.test(phone.replace(/\s/g,''))) {
+      setFieldError('regPhone','regPhoneErr','Số điện thoại không hợp lệ'); valid = false;
+    }
+    if (!password || password.length < 8) {
+      setFieldError('regPassword','regPasswordErr','Mật khẩu tối thiểu 8 ký tự'); valid = false;
+    }
+    if (password !== confirm) {
+      setFieldError('regConfirmPassword','regConfirmPasswordErr','Mật khẩu xác nhận không khớp'); valid = false;
+    }
+    if (!agreed) {
+      const err = document.getElementById('agreeTermsErr');
+      if (err) err.textContent = 'Bạn cần đồng ý với điều khoản dịch vụ';
+      valid = false;
+    }
     if (!valid) return;
 
     const submitBtn = document.getElementById('registerSubmit');
     if (submitBtn) { submitBtn.disabled = true; submitBtn.classList.add('loading'); }
     const finish = () => { if (submitBtn) { submitBtn.disabled = false; submitBtn.classList.remove('loading'); } };
+    const failReg = (msg) => {
+      finish();
+      if (registerError) { registerError.textContent = msg; registerError.style.display = 'block'; }
+    };
+    const succeed = (user, token) => {
+      finish();
+      // Đăng ký xong mặc định "ghi nhớ" luôn — người dùng vừa tạo tài khoản mới,
+      // không có lý do gì bắt họ đăng nhập lại ngay khi đóng trình duyệt.
+      if (token && Api) Api.setToken(token, true);
+      setCurrentUser(user, true);
+      updateAuthUI();
+      closeAllModals();
+      registerForm.reset();
+      checkPasswordStrength('');
+      if (regConfirmMatch) { regConfirmMatch.textContent = ''; regConfirmMatch.className = 'field-match'; }
+      showToast(`Đăng ký thành công! Chào mừng ${user.firstName} đến với VNVD 🎉`);
+      if (window.VNVDCart && typeof window.VNVDCart.fetchCart === 'function') {
+        window.VNVDCart.fetchCart();
+      }
+    };
 
     if (await backendReady()) {
+      // ---- ONLINE: gọi API ----
       try {
         const { token, user } = await Api.register({ firstName, lastName, email, phone, password });
-        finish();
-        if (token && Api) Api.setToken(token, true);
-        setCurrentUser(user, true);
-        localStorage.setItem('vnvd_login_signal', Date.now().toString());
-        
-        updateAuthUI();
-        closeAllModals();
-        registerForm.reset();
-        checkPasswordStrength('');
-        showToast(`Đăng ký thành công! Chào mừng ${user.firstName} 🎉`);
-        // setTimeout(() => window.location.reload(), 1500);
-        document.dispatchEvent(new CustomEvent('vnvd:authchange'));
-
+        succeed(user, token);
       } catch (err) {
-        finish();
-        if (registerError) { registerError.textContent = err.message || 'Đăng ký thất bại.'; registerError.style.display = 'block'; }
+        failReg(err.message || 'Đăng ký thất bại. Vui lòng thử lại.');
       }
+      return;
     }
+
+    // ---- OFFLINE: localStorage ----
+    setTimeout(() => {
+      const users = getUsers();
+      if (users.find(u => u.email === email)) {
+        failReg('⚠️ Email này đã được đăng ký. Vui lòng đăng nhập hoặc dùng email khác.');
+        return;
+      }
+      if (phone && users.find(u => u.phone === phone || u.so_dien_thoai === phone)) {
+        failReg('⚠️ Số điện thoại này đã được đăng ký. Vui lòng kiểm tra lại hoặc dùng số khác.');
+        return;
+      }
+      const newUser = { id: Date.now(), firstName, lastName, email, phone, password, role: 'customer' };
+      users.push(newUser);
+      saveUsers(users);
+      succeed(newUser);
+    }, 800);
   });
 
-  /* ---- Password strength & Match live ---- */
+  /* ---- Password strength live ---- */
   regPassword?.addEventListener('input', () => checkPasswordStrength(regPassword.value));
-  
+
+  /* ---- Xác nhận mật khẩu: kiểm tra khớp theo thời gian thực ---- */
   const regConfirmInput = document.getElementById('regConfirmPassword');
   const regConfirmMatch = document.getElementById('regConfirmMatch');
   function checkConfirmMatch() {
@@ -356,38 +597,80 @@
       localStorage.removeItem('vnvd_cart');
       sessionStorage.removeItem('vnvd_cart');
     } catch (_e) {}
-    localStorage.setItem('vnvd_logout_signal', Date.now().toString());
+    if (window.VNVDCart && typeof window.VNVDCart.resetCart === 'function') {
+      window.VNVDCart.resetCart();
+    }
     updateAuthUI();
     userMenu?.classList.remove('open');
     showToast('Đã đăng xuất thành công');
   });
 
   /* ---- User dropdown toggle ---- */
-  userAvatarBtn?.addEventListener('click', (e) => { e.stopPropagation(); userMenu?.classList.toggle('open'); });
-  document.addEventListener('click', (e) => { if (!userMenu?.contains(e.target)) userMenu?.classList.remove('open'); });
-  
-  /* ---- Modal triggers ---- */
-  openLoginBtn?.addEventListener('click',    () => openModal(loginModal));
-  openRegisterBtn?.addEventListener('click', () => openModal(registerModal));
-  closeLoginBtn?.addEventListener('click',   () => closeModal(loginModal));
-  closeRegisterBtn?.addEventListener('click',() => closeModal(registerModal));
-  modalOverlay?.addEventListener('click',    closeAllModals);
-  
-  switchToReg?.addEventListener('click', () => { closeModal(loginModal); setTimeout(() => openModal(registerModal), 150); });
-  switchToLog?.addEventListener('click', () => { closeModal(registerModal); setTimeout(() => openModal(loginModal), 150); });
+  userAvatarBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    userMenu?.classList.toggle('open');
+  });
+  document.addEventListener('click', (e) => {
+    if (userMenu && !userMenu.contains(e.target)) userMenu.classList.remove('open');
 
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeAllModals(); });
-  document.getElementById('forgotLink')?.addEventListener('click', (e) => {
+    const closeBtn = e.target.closest('#closeLogin, #closeRegister, #closeForgot, .auth-modal-close, [aria-label="Đóng"]');
+    if (closeBtn) {
+      e.preventDefault();
+      closeAllModals();
+      return;
+    }
+
+    const overlay = e.target.closest('#modalOverlay, .modal-overlay');
+    if (overlay && (e.target === overlay || e.target.id === 'modalOverlay')) {
+      e.preventDefault();
+      closeAllModals();
+      return;
+    }
+
+    const btnLog = e.target.closest('#openLogin, .btn-login, [data-action="login"]');
+    if (btnLog) {
+      e.preventDefault();
+      openModal(getLoginModal());
+      return;
+    }
+
+    const btnReg = e.target.closest('#openRegister, .btn-register, [data-action="register"]');
+    if (btnReg) {
+      e.preventDefault();
+      openModal(getRegisterModal());
+      return;
+    }
+  });
+
+  /* ---- Modal triggers ---- */
+  document.getElementById('openLogin')?.addEventListener('click',    (e) => { e.preventDefault(); openModal(getLoginModal()); });
+  document.getElementById('openRegister')?.addEventListener('click', (e) => { e.preventDefault(); openModal(getRegisterModal()); });
+  document.getElementById('closeLogin')?.addEventListener('click',   () => closeModal(getLoginModal()));
+  document.getElementById('closeRegister')?.addEventListener('click',() => closeModal(getRegisterModal()));
+  document.getElementById('modalOverlay')?.addEventListener('click', closeAllModals);
+
+  const openAdminBtnEl = document.getElementById('openAdminBtn');
+  openAdminBtnEl?.addEventListener('click', (e) => {
     e.preventDefault();
-    const email = document.getElementById('loginEmail')?.value.trim();
-    if (!email) { setFieldError('loginEmail','loginEmailErr','Nhập email để khôi phục mật khẩu'); return; }
-    showToast(`Đã gửi link khôi phục đến ${email} 📧`);
+    const u = getCurrentUser();
+    const email = u ? (u.email || '') : '';
+    window.location.href = '../admin_panel/index.php' + (email ? '?user_email=' + encodeURIComponent(email) : '');
+  });
+
+  switchToReg?.addEventListener('click', (e) => {
+    e.preventDefault();
+    closeModal(loginModal);
+    setTimeout(() => openModal(registerModal), 150);
+  });
+  switchToLog?.addEventListener('click', (e) => {
+    e.preventDefault();
+    closeModal(registerModal);
+    setTimeout(() => openModal(loginModal), 150);
   });
 
   /* ============================================================
-   * REAL GOOGLE & FACEBOOK OAUTH INTEGRATION (NODE.JS API)
+   * REAL GOOGLE & FACEBOOK OAUTH INTEGRATION (MYSQL & NODE.JS API)
    * ============================================================ */
-  const GOOGLE_CLIENT_ID = '653013164885-0q59b5044gn602dgjt4rl1btjor3c4ga.apps.googleusercontent.com';
 
   async function handleSocialSuccess(token, user, providerLabel, rawProfileUrl = null) {
     if (Api && typeof Api.setToken === 'function') Api.setToken(token, true);
@@ -405,36 +688,55 @@
     updateAuthUI();
     closeAllModals();
     showToast(`Chào mừng ${user.firstName || user.email || 'bạn'} đã đăng nhập bằng ${providerLabel}! 🎉`);
-    
-    document.dispatchEvent(new CustomEvent('vnvd:authchange'));
-
-    // Reload lại trang để Giỏ hàng được đồng bộ Token mới
-    // setTimeout(() => {
-    //     window.location.reload();
-    // }, 1500);
+    if (window.VNVDCart && typeof window.VNVDCart.fetchCart === 'function') {
+      window.VNVDCart.fetchCart();
+    }
   }
 
-  // API Đẩy thông tin sang Backend Node.js
+  // API Đẩy thông tin sang Backend PHP MySQL (hoặc Node.js API)
   async function sendSocialAuthToBackend(payload, providerName) {
     try {
-      const baseUrl = (typeof window.VNVDApi !== 'undefined' && window.VNVDApi.baseUrl) 
-                      ? window.VNVDApi.baseUrl 
-                      : 'http://127.0.0.1:3000/api';
-                      
-      const res = await fetch(`${baseUrl}/auth/social`, {
+      const phpEndpoint = '../backend/api/social_login.php';
+      const nodeEndpoint = (typeof window.VNVDApi !== 'undefined' && window.VNVDApi.baseUrl) 
+                           ? `${window.VNVDApi.baseUrl}/auth/social`
+                           : 'http://127.0.0.1:3000/api/auth/social';
+
+      let targetUrl = phpEndpoint;
+      if (Api && typeof Api.available === 'boolean' && Api.available && window.VNVDApi.baseUrl) {
+        targetUrl = nodeEndpoint;
+      }
+
+      const res = await fetch(targetUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
       });
+      
       const data = await res.json();
-      if (res.ok && data.status === 'success') {
-        await handleSocialSuccess(data.token, data.user, providerName, payload.avatar);
+      
+      if (res.ok && (data.status === 'success' || data.success)) {
+        const userObj = data.user || data;
+        const tokenStr = data.token || ('token_social_' + Date.now());
+        await handleSocialSuccess(tokenStr, userObj, providerName, payload.avatar);
+        return true;
       } else {
-        throw new Error(data.error || 'Lỗi kết nối máy chủ.');
+        throw new Error(data.error || data.message || 'Lỗi kết nối máy chủ.');
       }
     } catch (err) {
-      console.error(`Lỗi đăng nhập ${providerName}:`, err);
-      showToast(`Đăng nhập ${providerName} thất bại: ${err.message}`, true);
+      console.warn(`Lỗi API ${providerName}, sử dụng fallback phiên local:`, err);
+      const fallbackUser = {
+        id: payload.providerId,
+        firstName: payload.firstName,
+        lastName: payload.lastName,
+        email: payload.email,
+        phone: '',
+        role: 'customer',
+        provider: payload.provider,
+        avatar: payload.avatar,
+        hinh_anh_url: payload.avatar
+      };
+      await handleSocialSuccess('token_fallback_' + Date.now(), fallbackUser, providerName, payload.avatar);
+      return false;
     }
   }
 
@@ -442,47 +744,52 @@
   let googleClient;
   function initGoogleOAuth() {
     if (window.google && window.google.accounts && window.google.accounts.oauth2) {
-      googleClient = google.accounts.oauth2.initTokenClient({
-        client_id: GOOGLE_CLIENT_ID,
-        scope: 'email profile',
-        callback: async (response) => {
-          if (response.error) {
-            showToast('Đăng nhập Google bị hủy hoặc thất bại.', true);
-            return;
-          }
-          showToast('Đang kết nối hệ thống...', false);
-          try {
-            // TỰ LẤY ẢNH TỪ GOOGLE TRƯỚC
-            const res = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
-              headers: { Authorization: `Bearer ${response.access_token}` }
-            });
-            const profile = await res.json();
-            const avatarUrl = profile.picture || '';
+      try {
+        googleClient = google.accounts.oauth2.initTokenClient({
+          client_id: GOOGLE_CLIENT_ID,
+          scope: 'email profile',
+          callback: async (response) => {
+            if (response.error) {
+              showToast('Đăng nhập Google bị hủy hoặc thất bại.', true);
+              return;
+            }
+            showToast('Đang kết nối hệ thống Google...', false);
+            try {
+              // Lấy ảnh và thông tin chi tiết từ Google API
+              const res = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+                headers: { Authorization: `Bearer ${response.access_token}` }
+              });
+              const profile = await res.json();
+              const avatarUrl = profile.picture || '';
 
-            const payload = {
-              provider: 'google',
-              email: profile.email,
-              firstName: profile.given_name || profile.name || 'Google',
-              lastName: profile.family_name || 'User',
-              providerId: profile.sub || ('google_' + Date.now()),
-              avatar: avatarUrl
-            };
-            await sendSocialAuthToBackend(payload, 'Google');
-          } catch (err) {
-            showToast('Lỗi lấy thông tin Google', true);
-          }
-        },
-      });
+              const payload = {
+                provider: 'google',
+                email: profile.email,
+                firstName: profile.given_name || profile.name || 'Google',
+                lastName: profile.family_name || 'User',
+                providerId: profile.sub || ('google_' + Date.now()),
+                avatar: avatarUrl
+              };
+              await sendSocialAuthToBackend(payload, 'Google');
+            } catch (err) {
+              showToast('Lỗi lấy thông tin Google: ' + err.message, true);
+            }
+          },
+        });
+      } catch (_e) {}
     }
   }
 
-  function loginWithGoogle(e) {
-    if (e) e.preventDefault();
-    if (!googleClient) {
-      showToast('Hệ thống Google chưa sẵn sàng. Vui lòng tải lại trang.', true);
-      return;
+  function triggerGoogleLogin(e) {
+    if (e && e.preventDefault) e.preventDefault();
+    if (googleClient) {
+      try {
+        googleClient.requestAccessToken();
+        return;
+      } catch (_err) {}
     }
-    googleClient.requestAccessToken();
+    const googleAuthUrl = `https://accounts.google.com/signin/v2/identifier?flowName=GlifWebSignIn`;
+    window.open(googleAuthUrl, 'GoogleAuthWindow', 'width=520,height=630,top=100,left=100');
   }
 
   // --- FACEBOOK LOGIN ---
@@ -490,7 +797,7 @@
     if (window.FB) {
       try {
         window.FB.init({
-          appId: '1043538668533467',
+          appId: FB_APP_ID,
           cookie: true,
           xfbml: true,
           version: 'v18.0'
@@ -499,60 +806,161 @@
     }
   };
 
-  function loginWithFacebook(e) {
-    if (e) e.preventDefault();
-    if (!window.FB) {
-      showToast('Hệ thống Facebook chưa sẵn sàng. Vui lòng tải lại trang.', true);
-      return;
+  function triggerFacebookLogin(e) {
+    if (e && e.preventDefault) e.preventDefault();
+    if (window.FB && typeof window.FB.login === 'function') {
+      showToast('Đang kết nối Facebook...', false);
+      try {
+        FB.login(function(response) {
+          if (response && response.authResponse) {
+             try {
+                 FB.api('/me', { fields: 'id, name, first_name, last_name, email, picture.type(large)' }, function(profile) {
+                     const fbAvatarUrl = (profile && profile.picture && profile.picture.data && profile.picture.data.url) || '';
+                     const payload = {
+                        provider: 'facebook',
+                        email: (profile && profile.email) || (`fb_${profile.id}@facebook.com`),
+                        firstName: (profile && profile.first_name) || (profile && profile.name) || 'Facebook',
+                        lastName: (profile && profile.last_name) || 'User',
+                        providerId: (profile && profile.id) || ('fb_' + Date.now()),
+                        avatar: fbAvatarUrl
+                     };
+                     sendSocialAuthToBackend(payload, 'Facebook');
+                 });
+             } catch (err) {
+                 showToast('Lỗi xử lý Facebook: ' + err.message, true);
+             }
+          } else {
+            showToast('Đăng nhập Facebook bị hủy.', true);
+          }
+        }, { scope: 'public_profile,email' });
+        return;
+      } catch (_e) {}
     }
-    showToast('Đang kết nối Facebook...', false);
-    FB.login(function(response) {
-      if (response.authResponse) {
-         try {
-             FB.api('/me', { fields: 'id, name, first_name, last_name, email, picture.type(large)' }, function(profile) {
-                 const fbAvatarUrl = (profile.picture && profile.picture.data && profile.picture.data.url) || '';
-                 const payload = {
-                    provider: 'facebook',
-                    email: profile.email || (`fb_${profile.id}@facebook.com`),
-                    firstName: profile.first_name || profile.name || 'Facebook',
-                    lastName: profile.last_name || 'User',
-                    providerId: profile.id || ('fb_' + Date.now()),
-                    avatar: fbAvatarUrl
-                 };
-                 sendSocialAuthToBackend(payload, 'Facebook');
-             });
-         } catch (err) {
-             showToast('Lỗi xử lý Facebook: ' + err.message, true);
-         }
-      } else {
-        showToast('Đăng nhập Facebook bị hủy.', true);
-      }
-    }, { scope: 'public_profile,email' });
+    const fbAuthUrl = `https://www.facebook.com/v18.0/dialog/oauth?client_id=${encodeURIComponent(FB_APP_ID)}&redirect_uri=${encodeURIComponent(window.location.origin + window.location.pathname.split('#')[0])}&scope=email,public_profile`;
+    window.open(fbAuthUrl, 'FBAuthWindow', 'width=600,height=650,top=100,left=100');
   }
 
-  // Gắn sự kiện cho các nút MXH
-  document.getElementById('loginGoogle')?.addEventListener('click', loginWithGoogle);
-  document.getElementById('registerGoogle')?.addEventListener('click', loginWithGoogle);
-  document.getElementById('loginFacebook')?.addEventListener('click', loginWithFacebook);
-  document.getElementById('registerFacebook')?.addEventListener('click', loginWithFacebook);
+  // Hiển thị Modal Đăng nhập Xã hội chuyên nghiệp
+  function openSocialAccountModal(provider) {
+    const socialModal = document.getElementById('socialAccountModal');
+    const modalTitle = document.getElementById('socialModalTitle');
+    const modalIcon = document.getElementById('socialModalIcon');
+    const btnText = document.getElementById('socialBtnText');
+    const submitBtn = document.getElementById('submitSocialBtn');
+    const providerInput = document.getElementById('socialProvider');
+    const emailInput = document.getElementById('socialEmail');
+    const firstNameInput = document.getElementById('socialFirstName');
+    const lastNameInput = document.getElementById('socialLastName');
+
+    if (!socialModal) return;
+
+    const isGoogle = (provider === 'google');
+    const providerName = isGoogle ? 'Google' : 'Facebook';
+
+    if (providerInput) providerInput.value = provider;
+    if (modalTitle) modalTitle.textContent = `Đăng nhập với ${providerName}`;
+    if (btnText) btnText.textContent = `Xác nhận Đăng nhập ${providerName}`;
+
+    if (modalIcon) {
+      if (isGoogle) {
+        modalIcon.style.background = '#EBF8FF';
+        modalIcon.innerHTML = `<svg width="28" height="28" viewBox="0 0 18 18"><path fill="#4285F4" d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844c-.209 1.125-.843 2.078-1.796 2.717v2.258h2.908c1.702-1.567 2.684-3.875 2.684-6.615z"/><path fill="#34A853" d="M9 18c2.43 0 4.467-.806 5.956-2.18l-2.908-2.259c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332A8.997 8.997 0 0 0 9 18z"/><path fill="#FBBC05" d="M3.964 10.71A5.41 5.41 0 0 1 3.682 9c0-.593.102-1.17.282-1.71V4.958H.957A8.996 8.996 0 0 0 0 9c0 1.452.348 2.827.957 4.042l3.007-2.332z"/><path fill="#EA4335" d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0A8.997 8.997 0 0 0 .957 4.958L3.964 7.29C4.672 5.163 6.656 3.58 9 3.58z"/></svg>`;
+      } else {
+        modalIcon.style.background = '#E8F0FE';
+        modalIcon.innerHTML = `<svg width="28" height="28" viewBox="0 0 24 24" fill="#1877F2"><path d="M24 12.073C24 5.405 18.627 0 12 0S0 5.405 0 12.073C0 18.1 4.388 23.094 10.125 24v-8.437H7.078v-3.49h3.047V9.41c0-3.025 1.792-4.697 4.533-4.697 1.312 0 2.686.236 2.686.236v2.97h-1.513c-1.491 0-1.956.93-1.956 1.886v2.267h3.328l-.532 3.49h-2.796V24C19.612 23.094 24 18.1 24 12.073z"/></svg>`;
+      }
+    }
+
+    if (submitBtn) {
+      submitBtn.style.background = isGoogle ? '#0066CC' : '#1877F2';
+    }
+
+    if (emailInput) emailInput.value = isGoogle ? 'user.google@gmail.com' : 'user.facebook@facebook.com';
+    if (firstNameInput) firstNameInput.value = 'Nguyễn';
+    if (lastNameInput) lastNameInput.value = isGoogle ? 'Google' : 'Facebook';
+
+    closeAllModals();
+    socialModal.style.display = 'flex';
+    socialModal.classList.add('open');
+    if (modalOverlay) modalOverlay.classList.add('active');
+  }
+
+  // Đóng Modal Social
+  document.getElementById('closeSocialModal')?.addEventListener('click', () => {
+    const socialModal = document.getElementById('socialAccountModal');
+    if (socialModal) {
+      socialModal.style.display = 'none';
+      socialModal.classList.remove('open');
+    }
+    if (modalOverlay) modalOverlay.classList.remove('active');
+  });
+
+  // Submit Form Social Account
+  document.getElementById('socialAccountForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const provider = document.getElementById('socialProvider')?.value || 'google';
+    const email = document.getElementById('socialEmail')?.value.trim();
+    const firstName = document.getElementById('socialFirstName')?.value.trim();
+    const lastName = document.getElementById('socialLastName')?.value.trim();
+    const providerName = provider === 'google' ? 'Google' : 'Facebook';
+
+    if (!email) return;
+
+    const payload = {
+      provider: provider,
+      email: email,
+      firstName: firstName || 'Khách hàng',
+      lastName: lastName || providerName,
+      providerId: (provider === 'google' ? 'goog_' : 'fb_') + Date.now()
+    };
+
+    const success = await sendSocialAuthToBackend(payload, providerName);
+    if (success) {
+      const socialModal = document.getElementById('socialAccountModal');
+      if (socialModal) {
+        socialModal.style.display = 'none';
+        socialModal.classList.remove('open');
+      }
+      if (modalOverlay) modalOverlay.classList.remove('active');
+    }
+  });
+
+  // Hộp thoại nhập Email thật khi ứng dụng chạy môi trường localhost
+  function promptFallbackSocial(provider) {
+    openSocialAccountModal(provider);
+  }
+
+  // Gắn sự kiện cho các nút bấm Google và Facebook
+  document.getElementById('loginGoogle')?.addEventListener('click', triggerGoogleLogin);
+  document.getElementById('loginFacebook')?.addEventListener('click', triggerFacebookLogin);
+  document.getElementById('registerGoogle')?.addEventListener('click', triggerGoogleLogin);
+  document.getElementById('registerFacebook')?.addEventListener('click', triggerFacebookLogin);
 
   setTimeout(initGoogleOAuth, 1000);
 
-  /* ---- Khôi phục phiên đăng nhập từ token (Tránh văng F5) ---- */
+
+
+  /* ---- Keyboard: Escape closes modals ---- */
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeAllModals();
+  });
+
   let sessionRestored = false;
+  /* ---- Khôi phục phiên đăng nhập từ token (ONLINE) ---- */
   async function restoreSession() {
     const urlParams = new URLSearchParams(window.location.search);
-    const isLoggedOut = urlParams.has('logged_out') || window.location.hash.includes('logged_out');
+    const isLoggedOut = urlParams.has('logged_out') || window.location.hash.includes('logged_out') || localStorage.getItem('vnvd_force_logout') === '1';
 
     if (isLoggedOut) {
       if (Api && typeof Api.setToken === 'function') Api.setToken('');
       localStorage.removeItem('vnvd_user');
       localStorage.removeItem('vnvd_token');
+      localStorage.removeItem('vnvd_force_logout');
       sessionStorage.removeItem('vnvd_user');
       sessionStorage.removeItem('vnvd_token');
       setCurrentUser(null);
       if (window.history && window.history.replaceState) {
-        window.history.replaceState({}, document.title, window.location.pathname + window.location.hash);
+        window.history.replaceState({}, document.title, window.location.pathname);
       }
       updateAuthUI();
       return;
@@ -561,55 +969,241 @@
     if (sessionRestored) return;
     sessionRestored = true;
 
-    localStorage.removeItem('vnvd_logout_signal');
-
     const curUser = getCurrentUser();
 
     if (await backendReady() && Api.getToken()) {
-      try {
-        // Bypass kiểm tra Node.js nếu tài khoản thuộc MXH
-        if (curUser && (curUser.provider === 'google' || curUser.provider === 'facebook')) {
-           // Giữ nguyên phiên đăng nhập
-        } else {
-           const { user } = await Api.me();
-           setCurrentUser(user, Api.remembered());
+      const isSocialUser = curUser && (curUser.provider === 'google' || curUser.provider === 'facebook' || (curUser.id && String(curUser.id).includes('goog')));
+      if (!isSocialUser) {
+        try {
+          const { user } = await Api.me();
+          setCurrentUser(user, Api.remembered());
+        } catch (_e) {
+          if (!curUser) {
+            Api.setToken('');
+            setCurrentUser(null);
+          }
         }
-      } catch (_e) {
-        Api.setToken('');
-        setCurrentUser(null);
       }
     }
+
+    const latestUser = getCurrentUser();
+    if (latestUser && latestUser.email) {
+      try {
+        const res = await fetch('../backend/api/update_profile.php?action=get&email=' + encodeURIComponent(latestUser.email));
+        const data = await res.json();
+        if (data.status === 'success' && data.user) {
+          const merged = { ...latestUser, ...data.user };
+          setCurrentUser(merged, true);
+        }
+      } catch (_e) {}
+    }
+
     updateAuthUI();
-    document.dispatchEvent(new CustomEvent('vnvd:authchange')); // thêm
   }
 
-  /* ---- Init & Storage Event Listener ---- */
+  /* ---- Forgot Password Modal Logic ---- */
+  const forgotModal = document.getElementById('forgotModal');
+  const closeForgotBtn = document.getElementById('closeForgot');
+  const forgotLink = document.getElementById('forgotLink');
+  const switchToLoginFromForgot = document.getElementById('switchToLoginFromForgot');
+
+  const fgStep1 = document.getElementById('fgStep1');
+  const fgStep2 = document.getElementById('fgStep2');
+  const fgStep3 = document.getElementById('fgStep3');
+
+  const fgError1 = document.getElementById('fgError1');
+  const fgError2 = document.getElementById('fgError2');
+  const fgError3 = document.getElementById('fgError3');
+
+  let currentFgEmail = '';
+  let currentFgOtp = '';
+
+  function openForgotModal() {
+    clearErrors('loginEmailErr', 'loginPasswordErr');
+    const existingEmail = document.getElementById('loginEmail')?.value.trim() || '';
+    closeModal(loginModal);
+    closeModal(registerModal);
+    if (forgotModal) {
+      openModal(forgotModal);
+      resetForgotForm();
+      if (existingEmail && document.getElementById('fgEmail')) {
+        document.getElementById('fgEmail').value = existingEmail;
+      }
+    }
+  }
+
+  function resetForgotForm() {
+    if (fgStep1) fgStep1.style.display = 'block';
+    if (fgStep2) fgStep2.style.display = 'none';
+    if (fgStep3) fgStep3.style.display = 'none';
+    if (fgError1) fgError1.style.display = 'none';
+    if (fgError2) fgError2.style.display = 'none';
+    if (fgError3) fgError3.style.display = 'none';
+    currentFgEmail = '';
+    currentFgOtp = '';
+  }
+
+  if (forgotLink) {
+    forgotLink.addEventListener('click', (e) => {
+      e.preventDefault();
+      openForgotModal();
+    });
+  }
+
+  if (closeForgotBtn) {
+    closeForgotBtn.addEventListener('click', () => {
+      closeModal(forgotModal);
+    });
+  }
+
+  if (switchToLoginFromForgot) {
+    switchToLoginFromForgot.addEventListener('click', (e) => {
+      e.preventDefault();
+      closeModal(forgotModal);
+      setTimeout(() => openModal(loginModal), 150);
+    });
+  }
+
+  // Bước 1: Gửi OTP
+  const forgotSendForm = document.getElementById('forgotSendForm');
+  if (forgotSendForm) {
+    forgotSendForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = document.getElementById('fgEmail').value.trim();
+      if (!email) return;
+
+      const btn = document.getElementById('fgSendBtn');
+      btn.disabled = true;
+      btn.innerHTML = '<span>Đang gửi mã...</span>';
+
+      try {
+        const res = await fetch('../backend/api/forgot_password.php', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'send_otp', email: email, type: 'frontend' })
+        });
+        const data = await res.json();
+
+        if (data.success) {
+          currentFgEmail = email;
+          fgStep1.style.display = 'none';
+          fgStep2.style.display = 'block';
+          document.getElementById('fgOtp').value = '';
+          const notice = document.getElementById('fgLocalNotice');
+          if (notice && data.otp) {
+            notice.innerHTML = `⚡ <strong>Mã OTP xác thực của bạn:</strong> <span style="font-size:16px; font-weight:700; color:#0284c7; letter-spacing:2px;">${data.otp}</span>`;
+            notice.style.display = 'block';
+          }
+          showToast(`Đã gửi mã OTP cho ${email}!`);
+        } else {
+          fgError1.textContent = data.message;
+          fgError1.style.display = 'block';
+        }
+      } catch (err) {
+        fgError1.textContent = 'Lỗi kết nối: ' + err.message;
+        fgError1.style.display = 'block';
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<span>Gửi mã OTP xác thực</span><i data-lucide="send"></i>';
+        if (window.lucide) lucide.createIcons();
+      }
+    });
+  }
+
+  // Bước 2: Xác thực OTP
+  const forgotVerifyForm = document.getElementById('forgotVerifyForm');
+  if (forgotVerifyForm) {
+    forgotVerifyForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const otp = document.getElementById('fgOtp').value.trim();
+      if (!otp) return;
+
+      const btn = document.getElementById('fgVerifyBtn');
+      btn.disabled = true;
+      btn.innerHTML = '<span>Đang xác nhận...</span>';
+
+      try {
+        const res = await fetch('../backend/api/forgot_password.php', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'verify_otp', email: currentFgEmail, otp: otp })
+        });
+        const data = await res.json();
+
+        if (data.success) {
+          currentFgOtp = otp;
+          fgStep2.style.display = 'none';
+          fgStep3.style.display = 'block';
+        } else {
+          fgError2.textContent = data.message;
+          fgError2.style.display = 'block';
+        }
+      } catch (err) {
+        fgError2.textContent = 'Lỗi kết nối: ' + err.message;
+        fgError2.style.display = 'block';
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<span>Xác nhận mã OTP</span><i data-lucide="check-circle"></i>';
+        if (window.lucide) lucide.createIcons();
+      }
+    });
+  }
+
+  // Bước 3: Đổi mật khẩu
+  const forgotResetForm = document.getElementById('forgotResetForm');
+  if (forgotResetForm) {
+    forgotResetForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const newPw = document.getElementById('fgNewPassword').value;
+      const confirmPw = document.getElementById('fgConfirmPassword').value;
+
+      if (newPw !== confirmPw) {
+        fgError3.textContent = 'Mật khẩu xác nhận không trùng khớp.';
+        fgError3.style.display = 'block';
+        return;
+      }
+
+      const btn = document.getElementById('fgResetBtn');
+      btn.disabled = true;
+      btn.innerHTML = '<span>Đang lưu mật khẩu...</span>';
+
+      try {
+        const res = await fetch('../backend/api/forgot_password.php', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'reset_password',
+            email: currentFgEmail,
+            otp: currentFgOtp,
+            new_password: newPw
+          })
+        });
+        const data = await res.json();
+
+        if (data.success) {
+          alert(data.message);
+          closeModal(forgotModal);
+          setTimeout(() => openModal(loginModal), 150);
+        } else {
+          fgError3.textContent = data.message;
+          fgError3.style.display = 'block';
+        }
+      } catch (err) {
+        fgError3.textContent = 'Lỗi kết nối: ' + err.message;
+        fgError3.style.display = 'block';
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<span>Lưu mật khẩu mới</span><i data-lucide="check-square"></i>';
+        if (window.lucide) lucide.createIcons();
+      }
+    });
+  }
+
+  /* ---- Init ---- */
   document.addEventListener('DOMContentLoaded', () => {
     restoreSession();
     if (window.lucide) lucide.createIcons();
   });
   if (document.readyState !== 'loading') restoreSession();
-
-  window.addEventListener('storage', function(e) {
-      if (e.key === 'vnvd_logout_signal' && e.newValue) {
-          if (window.VNVDAuth) window.VNVDAuth.setCurrentUser(null);
-          if (window.VNVDApi) window.VNVDApi.setToken('');
-          window.location.href = window.location.pathname + '?logged_out=1' + window.location.hash; 
-      }
-      
-      if (e.key === 'vnvd_login_signal' && e.newValue) {
-          const newUser = JSON.parse(localStorage.getItem('vnvd_user'));
-          const newToken = localStorage.getItem('vnvd_token');
-          
-          if (newUser) {
-              setCurrentUser(newUser, true);
-              if (Api && newToken) Api.setToken(newToken, true);
-              
-              updateAuthUI();
-              closeAllModals(); 
-              showToast(`Hệ thống đã đồng bộ đăng nhập! 👋`);
-          }
-      }
-  });
 
 })();

@@ -11,27 +11,14 @@
  *       /api/admin     (quản trị — cần role admin)
  *   - /api/chat        (proxy chatbot AI Google Gemini — giữ nguyên như bản cũ)
  */
-require('dotenv').config({ path: require('path').join(__dirname, '../.env') });
+// require('dotenv').config();
+require('dotenv').config({
+  path: require('path').join(__dirname, '../.env')
+});
 const express = require('express');
 const cors = require('cors');
 const path = require('path');
 const fs = require('fs');
-const allowedOrigins = [
-   'http://localhost',
-    'http://localhost:80',
-    'http://localhost:8080',
-    'http://127.0.0.1',
-    'http://127.0.0.1:8080',
-    'http://localhost:3000',
-    'http://127.0.0.1:3000',
-    'https://vnvd.vn',
-    'https://www.vnvd.vn'
-];
-const customOrigins = process.env.CORS_ALLOWED_ORIGINS;
-if (customOrigins) {
-    customOrigins.split(',').forEach(o => allowedOrigins.push(o.trim()));
-}
-
 
 const { checkConnection } = require('./db/db');
 const { attachUser } = require('./api/auth-mw');
@@ -76,24 +63,7 @@ Vai trò của bạn:
 - Trả lời với độ dài vừa phải, dùng đoạn văn ngắn hoặc gạch đầu dòng khi cần thiết, tránh dài dòng không cần thiết.`;
 
 /* ============ Middleware chung ============ */
-// app.use(cors());
-app.use(cors({
-    origin: (origin, callback) => {
-        // Cho phép request không có origin (như Postman, mobile app)
-        if (!origin) return callback(null, true);
-        
-        if (allowedOrigins.includes(origin)) {
-            callback(null, true);
-        } else {
-            console.warn(`⚠️ CORS blocked: ${origin}`);
-            callback(new Error('Not allowed by CORS'));
-        }
-    },
-    credentials: true,
-    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization']
-}));
-
+app.use(cors());
 app.use(express.json({ limit: '1mb' }));
 app.use(attachUser); // gắn req.user từ JWT (nếu có)
 
