@@ -11,14 +11,20 @@
  *       /api/admin     (quản trị — cần role admin)
  *   - /api/chat        (proxy chatbot AI Google Gemini — giữ nguyên như bản cũ)
  */
-// require('dotenv').config();
-require('dotenv').config({
-  path: require('path').join(__dirname, '../.env')
-});
+require('dotenv').config({ path: require('path').join(__dirname, '../.env') });
 const express = require('express');
 const cors = require('cors');
 const path = require('path');
 const fs = require('fs');
+const allowedOrigins = [
+  'http://localhost',
+  'http://localhost:3000',
+  'http://localhost:8080',
+  'https://vnpt-web.infinityfree.io',
+];
+if (process.env.CORS_ALLOWED_ORIGINS) {
+  allowedOrigins.push(...process.env.CORS_ALLOWED_ORIGINS.split(',').map(origin => origin.trim()).filter(Boolean));
+}
 
 const { checkConnection } = require('./db/db');
 const { attachUser } = require('./api/auth-mw');
@@ -28,6 +34,7 @@ const productRoutes = require('./api/products');
 const cartRoutes = require('./api/cart');
 const orderRoutes = require('./api/orders');
 const adminRoutes = require('./api/admin');
+const contentRoutes = require('./api/content');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -63,7 +70,13 @@ Vai trò của bạn:
 - Trả lời với độ dài vừa phải, dùng đoạn văn ngắn hoặc gạch đầu dòng khi cần thiết, tránh dài dòng không cần thiết.`;
 
 /* ============ Middleware chung ============ */
-app.use(cors());
+app.use(cors({
+  origin(origin, callback) {
+    callback(null, !origin || allowedOrigins.includes(origin));
+  },
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization'],
+}));
 app.use(express.json({ limit: '1mb' }));
 app.use(attachUser); // gắn req.user từ JWT (nếu có)
 
@@ -73,6 +86,7 @@ app.use('/api/products', productRoutes);
 app.use('/api/cart', cartRoutes);
 app.use('/api/orders', orderRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/content', contentRoutes);
 
 // Healthcheck
 app.get('/api/health', (_req, res) => res.json({ ok: true, ts: Date.now() }));

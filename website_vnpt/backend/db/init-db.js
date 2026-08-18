@@ -8,7 +8,7 @@
  *   2) Import backend/db/website_vnpt.sql (tạo database + toàn bộ bảng + seed data mới).
  *   3) Đảm bảo tài khoản admin demo với mật khẩu băm bcrypt an toàn trong bảng tai_khoan + nhan_vien.
  */
-require('dotenv').config();
+require('dotenv').config({ path: require('path').join(__dirname, '../../.env') });
 const fs = require('fs');
 const path = require('path');
 const mysql = require('mysql2/promise');

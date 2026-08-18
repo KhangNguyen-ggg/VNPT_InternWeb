@@ -3,7 +3,7 @@
  * Tạo connection pool tới MySQL từ biến môi trường (.env).
  * Xuất `pool` (promise-based) để các route dùng chung.
  */
-require('dotenv').config();
+require('dotenv').config({ path: require('path').join(__dirname, '../../.env') });
 const mysql = require('mysql2/promise');
 
 const pool = mysql.createPool({

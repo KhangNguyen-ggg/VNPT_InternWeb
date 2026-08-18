@@ -1,17 +1,12 @@
 <?php
-// Sử dụng __DIR__ để lấy đường dẫn tuyệt đối từ thư mục components/ 
-// lùi ra 2 cấp (components -> frontend -> gốc) rồi vào backend/db/
-require_once __DIR__ . '/../../backend/db/database.php';
+require_once __DIR__ . '/render_api.php';
 
 $menuTree = [];
-try {
-  $db = new Database();
-  // Lấy toàn bộ menu đang hoạt động, sắp xếp theo thứ tự
-  $menus = $db->select("SELECT * FROM menu WHERE trang_thai = 1 ORDER BY menu_cha_id, thu_tu ASC");
-  
-  // Lấy toàn bộ danh mục bài viết công khai (loại bỏ Chưa được phân loại) để đồng bộ vào menu Tin tức
-  $allCategories = $db->select("SELECT id, ten, slug FROM danh_muc_bai_viet WHERE slug != 'chua-duoc-phan-loai' AND ten NOT LIKE '%Chưa được phân loại%' ORDER BY id ASC");
-  $db->close();
+$menuPayload = vnvdApiGet('/api/content/menu');
+$menus = $menuPayload['menus'] ?? [];
+$allCategories = $menuPayload['categories'] ?? [];
+
+if (!empty($menus)) {
 
   // Nhóm các menu lại theo menu_cha_id để dễ dàng tạo dropdown
   foreach ($menus as $menu) {
@@ -50,8 +45,6 @@ try {
           }
       }
   }
-} catch (Exception $e) {
-  die("Lỗi lấy dữ liệu menu: " . $e->getMessage());
 }
 
 function renderMenuHTML($menuTree, $parentId = 0)

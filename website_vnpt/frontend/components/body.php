@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/render_api.php';
 // Function trợ giúp làm sạch văn bản UTF-8 an toàn, tránh lỗi cắt dở từ hay ký tự lạ
 if (!function_exists('safeCleanText')) {
     function safeCleanText($text, $limit = 50) {
@@ -29,17 +30,9 @@ $allServices = [];
 $featuredServices = [];
 $allCombos = [];
 
-try {
-    $db = new Database();
-    $allServices = $db->select("SELECT * FROM san_pham WHERE trang_thai = 'dang_ban' ORDER BY id DESC");
-    $featuredServices = $db->select("SELECT * FROM san_pham WHERE trang_thai = 'dang_ban' ORDER BY luot_ban DESC, id DESC LIMIT 3");
-    $allCombos = $db->select("SELECT * FROM san_pham WHERE loai_san_pham = 'combo' AND trang_thai = 'dang_ban' ORDER BY gia_niem_yet ASC");
-    $db->close();
-} catch (Exception $e) {
-    $allServices = [];
-    $featuredServices = [];
-    $allCombos = [];
-}
+$allServices = vnvdApiGet('/api/content/products')['products'] ?? [];
+$featuredServices = array_slice($allServices, 0, 3);
+$allCombos = array_values(array_filter($allServices, fn($service) => ($service['loai_san_pham'] ?? '') === 'combo'));
 
 if (empty($allServices)) {
     $allServices = [

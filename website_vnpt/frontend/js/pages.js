@@ -1074,7 +1074,7 @@
 
     // Thử gọi API backend kiểm tra cả bài viết & trang động từ MySQL
     try {
-      const response = await fetch(`../backend/api/pages.php?slug=${encodeURIComponent(cleanKey)}`);
+      const response = await fetch(window.VNVDApi.url(`/api/content/pages?slug=${encodeURIComponent(cleanKey)}`));
       if (response.ok) {
         const res = await response.json();
         if (res.status === 'success') {

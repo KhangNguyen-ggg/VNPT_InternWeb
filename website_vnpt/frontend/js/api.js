@@ -10,19 +10,7 @@
   'use strict';
 
   const TOKEN_KEY = 'vnvd_token';
-  // Base URL của API:
-  // - Frontend (index.php/header.php/footer.php) LUÔN cần PHP để chạy (dùng include),
-  //   nên hầu như luôn được mở qua Apache/XAMPP (vd http://localhost:8080/...),
-  //   trong khi API Node.js chạy RIÊNG trên cổng 3000 — đây là 2 origin khác nhau.
-  // - Nếu để trống/tương đối, request sẽ bay nhầm sang cổng của Apache (không có
-  //   API) và luôn báo "Failed to fetch". Nên: tự nhận diện, và trỏ đúng sang cổng
-  //   3000 trên CÙNG hostname mà bạn đang truy cập (không hard-code "localhost" —
-  //   vẫn đúng khi truy cập qua IP LAN hay domain thật).
-  // - Trường hợp hiếm khi trang lại được phục vụ trực tiếp từ chính Node (cổng
-  //   3000), dùng đường dẫn tương đối như bình thường.
-  const BASE = (window.location.port === '3000')
-    ? ''
-    : `${window.location.protocol}//${window.location.hostname}:3000`;
+  const BASE = 'https://vnpt-internweb.onrender.com';
 
   // ---- "Ghi nhớ đăng nhập": token lưu ở localStorage (còn sau khi đóng trình
   // duyệt) khi được chọn, ngược lại lưu ở sessionStorage (mất khi đóng tab/trình
@@ -64,10 +52,13 @@
   }
 
   const VNVDApi = {
+    baseUrl: BASE + '/api',
     available: null, // null = chưa dò; true/false sau khi gọi detect()
     getToken,
     setToken,
     remembered,
+    url(path) { return BASE + path; },
+    request,
 
     // Dò xem backend có sống không (dùng để bật/tắt chế độ offline).
     async detect() {
