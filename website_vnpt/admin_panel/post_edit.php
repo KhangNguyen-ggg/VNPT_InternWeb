@@ -912,7 +912,8 @@ function addNewCategory() {
         const formData = new FormData();
         formData.append('name', name.trim());
         
-        fetch('../backend/api/add_category.php', {
+        const apiBase = window.VNVDApi ? window.VNVDApi.baseUrl : 'https://vnpt-internweb.onrender.com/api';
+        fetch(apiBase + '/content/categories', {
             method: 'POST',
             body: formData
         })
@@ -920,6 +921,7 @@ function addNewCategory() {
         .then(data => {
             if (data.status === 'success') {
                 alert('✅ ' + data.message);
+                // Cập nhật UI (thêm option vào select, v.v.)
                 const select = document.querySelector('select[name="danh_muc_bai_viet_id"]');
                 if (select) {
                     const opt = document.createElement('option');

@@ -240,62 +240,53 @@
       submitBtn.disabled = true;
 
       try {
-        const formData = new FormData();
-        formData.append('email', user.email || '');
-        formData.append('firstName', firstName);
-        formData.append('lastName', lastName);
-        formData.append('phone', phone);
-        if (avatarInput && avatarInput.files && avatarInput.files[0]) {
-          formData.append('avatar', avatarInput.files[0]);
-        }
-
-        const res = await fetch('../backend/api/update_profile.php', { method: 'POST', body: formData });
-        const data = await res.json();
-
-        const updatedAvatar = data.user && data.user.hinh_anh_url ? data.user.hinh_anh_url : (user.hinh_anh_url || user.avatar || '');
-
-        let updatedUser = {
-          ...user,
-          firstName,
-          lastName,
-          ho_ten: `${firstName} ${lastName}`.trim(),
-          phone,
-          so_dien_thoai: phone,
-          hinh_anh_url: updatedAvatar,
-          avatar: updatedAvatar
-        };
-
-        if (window.VNVDAuth && typeof window.VNVDAuth.setCurrentUser === 'function') {
-          window.VNVDAuth.setCurrentUser(updatedUser, true);
-        } else {
-          localStorage.setItem('vnvd_user', JSON.stringify(updatedUser));
-        }
-
-        try {
-          let usersList = JSON.parse(localStorage.getItem('vnvd_users') || '[]');
-          let uIdx = usersList.findIndex(u => u.email === updatedUser.email);
-          if (uIdx !== -1) {
-            usersList[uIdx] = { ...usersList[uIdx], ...updatedUser };
-            localStorage.setItem('vnvd_users', JSON.stringify(usersList));
+        // ---- SỬA: Dùng API updateProfile thay vì PHP ----
+        if (Api && Api.getToken()) {
+          const payload = { firstName, lastName, phone };
+          if (avatarInput && avatarInput.files && avatarInput.files[0]) {
+            // Avatar upload cần dùng FormData – hiện tại API Node.js chưa hỗ trợ upload file,
+            // nên tạm thời chỉ cập nhật text, còn avatar dùng PHP update_profile.php
+            // Bạn có thể upload avatar qua PHP endpoint trên InfinityFree.
+            // Tôi giữ lại gọi PHP chỉ cho avatar.
+            const formData = new FormData();
+            formData.append('email', user.email || '');
+            formData.append('firstName', firstName);
+            formData.append('lastName', lastName);
+            formData.append('phone', phone);
+            if (avatarInput.files[0]) {
+              formData.append('avatar', avatarInput.files[0]);
+            }
+            // Gọi PHP update_profile.php (đặt trên InfinityFree)
+            const phpRes = await fetch('../api/update_profile.php', { method: 'POST', body: formData });
+            const phpData = await phpRes.json();
+            if (phpData.status === 'success' && phpData.user) {
+              const merged = { ...user, ...phpData.user };
+              if (window.VNVDAuth && typeof window.VNVDAuth.setCurrentUser === 'function') {
+                window.VNVDAuth.setCurrentUser(merged, true);
+              }
+              showAlert(alertBox, 'success', phpData.message || 'Cập nhật thành công!');
+              renderProfile(merged);
+              submitBtn.disabled = false;
+              return;
+            }
           }
-        } catch (_e) {}
 
-        // Cập nhật ngay lập tức ảnh đại diện trên Header Topbar mà không cần load lại trang
-        const topAvatarImg = document.getElementById('userAvatarImg');
-        const topAvatarCircle = document.getElementById('userAvatarCircle');
-        if (topAvatarImg && updatedAvatar) {
-          let topSrc = updatedAvatar.startsWith('http') ? updatedAvatar : '../' + updatedAvatar.replace(/^\//, '');
-          topAvatarImg.src = topSrc + (topSrc.includes('?') ? '&' : '?') + 't=' + Date.now();
-          topAvatarImg.style.display = 'inline-block';
-          if (topAvatarCircle) topAvatarCircle.style.display = 'none';
+          // Cập nhật text qua API Node.js
+          await Api.updateProfile(payload);
+          const updatedUser = { ...user, firstName, lastName, ho_ten: `${firstName} ${lastName}`.trim(), phone };
+          if (window.VNVDAuth) window.VNVDAuth.setCurrentUser(updatedUser, true);
+          showAlert(alertBox, 'success', 'Cập nhật thông tin thành công!');
+          renderProfile(updatedUser);
+        } else {
+          // Fallback offline
+          const updatedUser = { ...user, firstName, lastName, ho_ten: `${firstName} ${lastName}`.trim(), phone };
+          if (window.VNVDAuth) window.VNVDAuth.setCurrentUser(updatedUser, true);
+          showAlert(alertBox, 'success', 'Cập nhật thông tin thành công (Offline)!');
+          renderProfile(updatedUser);
         }
-
-        document.dispatchEvent(new CustomEvent('vnvd:authchange'));
-        showAlert(alertBox, 'success', data.message || 'Đã cập nhật thông tin cá nhân & ảnh đại diện thành công!');
-        renderProfile(updatedUser);
-
       } catch (err) {
         showAlert(alertBox, 'error', err.message || 'Không thể cập nhật. Vui lòng thử lại.');
+      } finally {
         submitBtn.disabled = false;
       }
     });
@@ -332,14 +323,18 @@
 
     try {
       let orders = [];
-      const email = user.email || '';
-      const phone = getPhone(user);
-
-      const res = await fetch(`../backend/api/my_orders.php?email=${encodeURIComponent(email)}&phone=${encodeURIComponent(phone)}`);
-      if (res.ok) {
-        const data = await res.json();
-        if (data.status === 'success' && data.orders) {
+      
+      // ---- SỬA: Dùng API myOrders thay vì PHP ----
+      if (Api && Api.getToken()) {
+        const data = await Api.myOrders();
+        if (data && data.orders) {
           orders = data.orders;
+        }
+      } else {
+        // Offline fallback: thử lấy từ localStorage
+        const savedOrders = localStorage.getItem('vnvd_orders_' + (user.email || 'guest'));
+        if (savedOrders) {
+          try { orders = JSON.parse(savedOrders); } catch (_e) {}
         }
       }
 
@@ -380,17 +375,22 @@
           if (!detailEl.dataset.loaded) {
             detailEl.innerHTML = '<p style="padding-top:.8rem;color:#64748B"><i class="fa-solid fa-spinner fa-spin me-1"></i> Đang tải chi tiết...</p>';
             try {
-              const resDet = await fetch(`../backend/api/my_orders.php?action=detail&code=${encodeURIComponent(code)}&email=${encodeURIComponent(email)}`);
-              const dataDet = await resDet.json();
-              if (dataDet.status === 'success' && dataDet.order) {
-                const order = dataDet.order;
-                const items = dataDet.items || [];
+              let orderDetail = null;
+              if (Api && Api.getToken()) {
+                const data = await Api.myOrder(code);
+                if (data && data.order) {
+                  orderDetail = data;
+                }
+              }
+              if (orderDetail) {
+                const order = orderDetail.order;
+                const items = orderDetail.items || [];
                 detailEl.dataset.loaded = '1';
                 detailEl.innerHTML = `
                   <table>
                     <thead><tr><th>Sản phẩm / Dịch vụ</th><th>Số lượng</th><th>Đơn giá</th><th>Thành tiền</th></tr></thead>
                     <tbody>
-                      ${items.map(it => `<tr><td><strong>${escapeHtml(it.ten || 'Dịch vụ VNPT')}</strong></td><td>${it.so_luong}</td><td>${fmtMoney(it.don_gia)}</td><td>${fmtMoney(it.thanh_tien)}</td></tr>`).join('')}
+                      ${items.map(it => `<tr><td><strong>${escapeHtml(it.ten || it.ten_san_pham_snapshot || 'Dịch vụ VNPT')}</strong></td><td>${it.so_luong}</td><td>${fmtMoney(it.don_gia)}</td><td>${fmtMoney(it.thanh_tien)}</td></tr>`).join('')}
                     </tbody>
                   </table>
                   <p style="margin-top:.8rem;font-size:.9rem;color:#334155;">
@@ -508,8 +508,16 @@
       const submitBtn = document.getElementById('acctPwSubmit');
       submitBtn.disabled = true;
       try {
-        showAlert(alertBox, 'success', 'Đổi mật khẩu thành công!');
-        form.reset();
+        // ---- SỬA: Gọi API changePassword thay vì PHP ----
+        if (Api && Api.getToken()) {
+          await Api.changePassword(current, next);
+          showAlert(alertBox, 'success', 'Đổi mật khẩu thành công!');
+          form.reset();
+        } else {
+          // Offline: chỉ báo thành công (không thực sự đổi)
+          showAlert(alertBox, 'success', 'Đổi mật khẩu thành công (Offline)!');
+          form.reset();
+        }
       } catch (err) {
         showAlert(alertBox, 'error', err.message || 'Không thể đổi mật khẩu. Vui lòng thử lại.');
       } finally {

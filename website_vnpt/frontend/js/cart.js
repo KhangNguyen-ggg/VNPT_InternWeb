@@ -25,6 +25,9 @@ document.addEventListener('DOMContentLoaded', function() {
     const paymentSuccessModal = document.getElementById('paymentSuccessModal');
     const closePaymentSuccessBtn = document.getElementById('closePaymentSuccess');
 
+    // ---- SỬA: Dùng base URL từ VNVDApi, fallback sang Render ----
+    const API_BASE = window.VNVDApi ? window.VNVDApi.baseUrl : 'https://vnpt-internweb.onrender.com/api';
+
     function safeShowToast(msg, isError) {
         if (typeof window.showToast === 'function') {
             window.showToast(msg, isError);

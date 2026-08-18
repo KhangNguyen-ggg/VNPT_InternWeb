@@ -7,6 +7,9 @@
 
   const escapeHtml = (str) => String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
 
+  // ---- SỬA: Dùng base URL từ VNVDApi ----
+  const API_BASE = window.VNVDApi ? window.VNVDApi.baseUrl : 'https://vnpt-internweb.onrender.com/api';
+
   function initMain() {
     /* ---- Lucide icons ---- */
     if (window.lucide) lucide.createIcons();
@@ -91,8 +94,6 @@
       });
     }, { threshold: 0.1 });
     counterEls.forEach(el => counterObserver.observe(el));
-
-
 
     /* ---- Category Filter Buttons ---- */
     const filterBtns = document.querySelectorAll('.filter-btn');
@@ -547,6 +548,7 @@
 
     closeConsultationModal?.addEventListener('click', closeConsultation);
 
+    // ---- SỬA: Consultation form submit (gọi API Node.js) ----
     consultationForm?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const name = document.getElementById('consultName')?.value.trim();
@@ -557,21 +559,25 @@
 
       if (!name || !phone) return;
 
-      const formData = new FormData();
-      formData.append('name', name);
-      formData.append('phone', phone);
-      formData.append('email', email || '');
-      formData.append('service', service || 'dich_vu_so');
-      formData.append('message', message || '');
-
-      closeConsultation();
-
+      // Dùng API Node.js thay vì PHP
       try {
-        const res = await fetch('../backend/api/consultation.php', {
+        const payload = {
+          name: name,
+          phone: phone,
+          email: email || '',
+          service: service || 'dich_vu_so',
+          message: message || ''
+        };
+        
+        const res = await fetch(API_BASE + '/content/consultations', {
           method: 'POST',
-          body: formData
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
         });
+        
         const data = await res.json();
+
+        closeConsultation();
 
         const toast = document.getElementById('toast');
         const toastMsg = document.getElementById('toastMsg');
@@ -581,6 +587,8 @@
           setTimeout(() => toast.classList.remove('show'), 5000);
         }
       } catch (err) {
+        // Fallback: gửi yêu cầu qua email hoặc thông báo lỗi
+        closeConsultation();
         const toast = document.getElementById('toast');
         const toastMsg = document.getElementById('toastMsg');
         if (toast && toastMsg) {
@@ -595,6 +603,7 @@
     const contactForm = document.getElementById('contactForm');
     const formSuccess = document.getElementById('formSuccess');
 
+    // ---- SỬA: Bottom contact form submit (gọi API Node.js) ----
     contactForm?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const name = document.getElementById('bottomContactName')?.value.trim();
@@ -605,18 +614,21 @@
 
       if (!name || !phone) return;
 
-      const formData = new FormData();
-      formData.append('name', name);
-      formData.append('phone', phone);
-      formData.append('email', email || '');
-      formData.append('service', service || 'chuyen_doi_so');
-      formData.append('message', message || '');
-
       try {
-        const res = await fetch('../backend/api/consultation.php', {
+        const payload = {
+          name: name,
+          phone: phone,
+          email: email || '',
+          service: service || 'chuyen_doi_so',
+          message: message || ''
+        };
+        
+        const res = await fetch(API_BASE + '/content/consultations', {
           method: 'POST',
-          body: formData
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
         });
+        
         const data = await res.json();
 
         if (formSuccess) {
@@ -864,7 +876,7 @@
     closeSupportCenterModal?.addEventListener('click', closeSupportCenterModalFunc);
     closeSupportCenterBtn?.addEventListener('click', closeSupportCenterModalFunc);
 
-    // Hòm Thư Tra Cứu Phản Hồi Tư Vấn Khách Hàng (#checkSupportModal)
+    // ---- SỬA: Hòm Thư Tra Cứu Phản Hồi Tư Vấn (gọi API Node.js) ----
     const checkSupportModal = document.getElementById('checkSupportModal');
     const openCheckSupportBtn = document.getElementById('openCheckSupportBtn');
     const userCheckSupportLink = document.getElementById('userCheckSupportLink');
@@ -904,7 +916,7 @@
       checkSupportModal.classList.remove('open');
     }
 
-    function doFetchSupportStatus(query) {
+    async function doFetchSupportStatus(query) {
       if (!query || !query.trim()) {
         if (checkSupportResultsList) {
           checkSupportResultsList.innerHTML = '<div style="text-align:center;color:#EF4444;padding:20px;">Vui lòng nhập Email hoặc Số điện thoại để tra cứu!</div>';
@@ -916,64 +928,80 @@
         checkSupportResultsList.innerHTML = '<div style="text-align:center;color:#64748B;padding:30px;"><i class="fa-solid fa-spinner fa-spin fa-2x mb-2"></i><p>Đang tìm câu trả lời...</p></div>';
       }
 
-      fetch('../backend/api/check_support_status.php?query=' + encodeURIComponent(query))
-        .then(res => res.json())
-        .then(data => {
-          if (!checkSupportResultsList) return;
+      // Thử gọi API Node.js trước, nếu không có thì fallback PHP
+      try {
+        const res = await fetch(API_BASE + '/support/status?query=' + encodeURIComponent(query));
+        if (res.ok) {
+          const data = await res.json();
           if (data.status === 'success' && data.data && data.data.length > 0) {
-            let html = '';
-            data.data.forEach(item => {
-              const statusBadgeMap = {
-                'moi': '<span style="background:#E0F2FE;color:#0369A1;padding:3px 10px;border-radius:12px;font-size:0.75rem;font-weight:700;">🕒 Đang chờ tiếp nhận</span>',
-                'dang_xu_ly': '<span style="background:#FEF3C7;color:#D97706;padding:3px 10px;border-radius:12px;font-size:0.75rem;font-weight:700;">⚙️ Đang xử lý</span>',
-                'da_giai_quyet': '<span style="background:#DCFCE7;color:#15803D;padding:3px 10px;border-radius:12px;font-size:0.75rem;font-weight:700;">✅ Đã phản hồi</span>',
-                'da_dong': '<span style="background:#F1F5F9;color:#64748B;padding:3px 10px;border-radius:12px;font-size:0.75rem;font-weight:700;">🔒 Đã hoàn thành</span>'
-              };
-              const statusBadge = statusBadgeMap[item.trang_thai] || statusBadgeMap['moi'];
+            renderSupportResults(data.data);
+            return;
+          }
+        }
+      } catch (_e) {
+        // Fallback sang PHP
+      }
 
-              let repliesHtml = '';
-              if (item.replies && item.replies.length > 0) {
-                repliesHtml += '<div style="margin-top:14px;padding-top:14px;border-top:1px dashed #CBD5E1;"><div style="font-weight:800;color:#0F172A;font-size:0.88rem;margin-bottom:10px;"><i class="fa-solid fa-reply-all me-1 text-primary"></i> Lịch Sử Trả Lời Từ Chuyên Viên VNPT:</div>';
-                item.replies.forEach(rep => {
-                  repliesHtml += `
-                    <div style="background:#F0F9FF;border:1px solid #BAE6FD;border-left:4px solid #0066CC;padding:12px 16px;border-radius:0 12px 12px 0;margin-bottom:8px;">
-                      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
-                        <strong style="color:#0369A1;font-size:0.88rem;"><i class="fa-solid fa-user-shield me-1"></i> ${rep.nhan_vien_ten || 'Chuyên viên VNPT'}</strong>
-                        <span style="font-size:0.75rem;color:#64748B;">${rep.created_at || ''}</span>
-                      </div>
-                      <div style="color:#334155;font-size:0.92rem;line-height:1.5;">${rep.noi_dung ? rep.noi_dung.replace(/\n/g, '<br>') : ''}</div>
-                    </div>
-                  `;
-                });
-                repliesHtml += '</div>';
-              } else {
-                repliesHtml = '<div style="margin-top:10px;font-size:0.82rem;color:#64748B;font-style:italic;"><i class="fa-regular fa-clock me-1"></i> Yêu cầu của bạn đang được Chuyên viên VNPT xử lý, kết quả trả lời sẽ hiển thị tại đây.</div>';
-              }
+      // Fallback: gọi file PHP (đặt trong frontend/api/)
+      try {
+        const res = await fetch('../api/check_support_status.php?query=' + encodeURIComponent(query));
+        const data = await res.json();
+        if (data.status === 'success' && data.data && data.data.length > 0) {
+          renderSupportResults(data.data);
+        } else {
+          checkSupportResultsList.innerHTML = '<div style="text-align:center;color:#64748B;padding:30px;"><i class="fa-solid fa-folder-open fa-2x mb-2 text-muted"></i><p>Không tìm thấy tin nhắn tư vấn nào tương ứng với <strong>' + query + '</strong>.</p></div>';
+        }
+      } catch (_err) {
+        checkSupportResultsList.innerHTML = '<div style="text-align:center;color:#EF4444;padding:20px;">Lỗi kết nối máy chủ tra cứu!</div>';
+      }
+    }
 
-              html += `
-                <div style="background:#F8FAFC;border:1px solid #E2E8F0;padding:18px;border-radius:16px;">
-                  <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;">
-                    <div style="font-weight:800;color:#0F172A;font-size:0.98rem;">📌 ${item.tieu_de || 'Yêu cầu tư vấn'}</div>
-                    ${statusBadge}
-                  </div>
-                  <div style="background:white;border:1px solid #F1F5F9;padding:10px 14px;border-radius:10px;font-size:0.88rem;color:#475569;margin-bottom:6px;">
-                    ${item.noi_dung ? item.noi_dung.replace(/\n/g, '<br>') : ''}
-                  </div>
-                  <div style="font-size:0.75rem;color:#94A3B8;">Thời gian gửi: ${item.created_at || ''}</div>
-                  ${repliesHtml}
+    function renderSupportResults(items) {
+      if (!checkSupportResultsList) return;
+      let html = '';
+      items.forEach(item => {
+        const statusBadgeMap = {
+          'moi': '<span style="background:#E0F2FE;color:#0369A1;padding:3px 10px;border-radius:12px;font-size:0.75rem;font-weight:700;">🕒 Đang chờ tiếp nhận</span>',
+          'dang_xu_ly': '<span style="background:#FEF3C7;color:#D97706;padding:3px 10px;border-radius:12px;font-size:0.75rem;font-weight:700;">⚙️ Đang xử lý</span>',
+          'da_giai_quyet': '<span style="background:#DCFCE7;color:#15803D;padding:3px 10px;border-radius:12px;font-size:0.75rem;font-weight:700;">✅ Đã phản hồi</span>',
+          'da_dong': '<span style="background:#F1F5F9;color:#64748B;padding:3px 10px;border-radius:12px;font-size:0.75rem;font-weight:700;">🔒 Đã hoàn thành</span>'
+        };
+        const statusBadge = statusBadgeMap[item.trang_thai] || statusBadgeMap['moi'];
+
+        let repliesHtml = '';
+        if (item.replies && item.replies.length > 0) {
+          repliesHtml += '<div style="margin-top:14px;padding-top:14px;border-top:1px dashed #CBD5E1;"><div style="font-weight:800;color:#0F172A;font-size:0.88rem;margin-bottom:10px;"><i class="fa-solid fa-reply-all me-1 text-primary"></i> Lịch Sử Trả Lời Từ Chuyên Viên VNPT:</div>';
+          item.replies.forEach(rep => {
+            repliesHtml += `
+              <div style="background:#F0F9FF;border:1px solid #BAE6FD;border-left:4px solid #0066CC;padding:12px 16px;border-radius:0 12px 12px 0;margin-bottom:8px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+                  <strong style="color:#0369A1;font-size:0.88rem;"><i class="fa-solid fa-user-shield me-1"></i> ${rep.nhan_vien_ten || 'Chuyên viên VNPT'}</strong>
+                  <span style="font-size:0.75rem;color:#64748B;">${rep.created_at || ''}</span>
                 </div>
-              `;
-            });
-            checkSupportResultsList.innerHTML = html;
-          } else {
-            checkSupportResultsList.innerHTML = '<div style="text-align:center;color:#64748B;padding:30px;"><i class="fa-solid fa-folder-open fa-2x mb-2 text-muted"></i><p>Không tìm thấy tin nhắn tư vấn nào tương ứng với <strong>' + query + '</strong>.</p></div>';
-          }
-        })
-        .catch(_err => {
-          if (checkSupportResultsList) {
-            checkSupportResultsList.innerHTML = '<div style="text-align:center;color:#EF4444;padding:20px;">Lỗi kết nối máy chủ tra cứu!</div>';
-          }
-        });
+                <div style="color:#334155;font-size:0.92rem;line-height:1.5;">${rep.noi_dung ? rep.noi_dung.replace(/\n/g, '<br>') : ''}</div>
+              </div>
+            `;
+          });
+          repliesHtml += '</div>';
+        } else {
+          repliesHtml = '<div style="margin-top:10px;font-size:0.82rem;color:#64748B;font-style:italic;"><i class="fa-regular fa-clock me-1"></i> Yêu cầu của bạn đang được Chuyên viên VNPT xử lý, kết quả trả lời sẽ hiển thị tại đây.</div>';
+        }
+
+        html += `
+          <div style="background:#F8FAFC;border:1px solid #E2E8F0;padding:18px;border-radius:16px;">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;">
+              <div style="font-weight:800;color:#0F172A;font-size:0.98rem;">📌 ${item.tieu_de || 'Yêu cầu tư vấn'}</div>
+              ${statusBadge}
+            </div>
+            <div style="background:white;border:1px solid #F1F5F9;padding:10px 14px;border-radius:10px;font-size:0.88rem;color:#475569;margin-bottom:6px;">
+              ${item.noi_dung ? item.noi_dung.replace(/\n/g, '<br>') : ''}
+            </div>
+            <div style="font-size:0.75rem;color:#94A3B8;">Thời gian gửi: ${item.created_at || ''}</div>
+            ${repliesHtml}
+          </div>
+        `;
+      });
+      checkSupportResultsList.innerHTML = html;
     }
 
     openCheckSupportBtn?.addEventListener('click', () => openCheckSupportModalFunc());
@@ -986,7 +1014,7 @@
       if (e.key === 'Enter' && checkSupportQueryInput) doFetchSupportStatus(checkSupportQueryInput.value);
     });
 
-    // Modal Thông báo từ Admin cho Khách hàng (#customerNotifModal)
+    // ---- SỬA: Modal Thông báo từ Admin (gọi API Node.js) ----
     const customerNotifModal = document.getElementById('customerNotifModal');
     const openUserNotifBtn = document.getElementById('openUserNotifBtn');
     const userNotifLink = document.getElementById('userNotifLink');
@@ -1009,7 +1037,7 @@
       customerNotifModal.classList.remove('open');
     }
 
-    function fetchCustomerNotifs() {
+    async function fetchCustomerNotifs() {
       let queryStr = '';
       if (window.VNVDAuth && typeof window.VNVDAuth.getCurrentUser === 'function') {
         const u = window.VNVDAuth.getCurrentUser();
@@ -1029,69 +1057,83 @@
         }
       }
 
-      fetch('../backend/api/get_notifications.php?action=get' + queryStr)
-        .then(res => res.json())
-        .then(data => {
-          if (data.status === 'success') {
-            const count = data.unread_count || 0;
-            if (headerNotifBadge) {
-              headerNotifBadge.textContent = count;
-              headerNotifBadge.style.display = count > 0 ? 'flex' : 'none';
-            }
-            if (userDropdownNotifBadge) {
-              userDropdownNotifBadge.textContent = count;
-              userDropdownNotifBadge.style.display = count > 0 ? 'inline-block' : 'none';
-            }
+      // Thử gọi API Node.js trước (nếu có), fallback PHP
+      try {
+        const res = await fetch(API_BASE + '/notifications?action=get' + queryStr);
+        if (res.ok) {
+          const data = await res.json();
+          renderNotifications(data);
+          return;
+        }
+      } catch (_e) {}
 
-            if (customerNotifList) {
-              if (data.data && data.data.length > 0) {
-                let html = '';
-                data.data.forEach(item => {
-                  const isUnread = item.da_doc == 0;
-                  const iconMap = {
-                    'he_thong': 'fa-circle-info text-primary',
-                    'khuyen_mai': 'fa-gift text-warning',
-                    'don_hang': 'fa-box text-success'
-                  };
-                  const iconClass = iconMap[item.loai] || 'fa-bell text-primary';
+      // Fallback PHP
+      try {
+        const res = await fetch('../api/get_notifications.php?action=get' + queryStr);
+        const data = await res.json();
+        renderNotifications(data);
+      } catch (_e) {}
+    }
 
-                  html += `
-                    <div style="background:${isUnread ? '#F0F9FF' : '#F8FAFC'}; border:1px solid ${isUnread ? '#BAE6FD' : '#E2E8F0'}; border-left:4px solid ${isUnread ? '#0066CC' : '#94A3B8'}; padding:16px; border-radius:12px; transition:0.2s;">
-                      <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:6px;">
-                        <div style="font-weight:800; color:#0F172A; font-size:0.98rem; display:flex; align-items:center; gap:8px;">
-                          <i class="fa-solid ${iconClass}"></i> ${item.tieu_de || 'Thông báo hệ thống'}
-                        </div>
-                        ${isUnread ? '<span style="background:#0066CC; color:white; font-size:0.7rem; font-weight:800; padding:2px 8px; border-radius:10px;">MỚI</span>' : '<span style="color:#94A3B8; font-size:0.75rem;">Đã đọc</span>'}
-                      </div>
-                      <div style="color:#334155; font-size:0.9rem; line-height:1.5; margin-bottom:8px;">
-                        ${item.noi_dung ? item.noi_dung.replace(/\n/g, '<br>') : ''}
-                      </div>
-                      <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.75rem; color:#64748B;">
-                        <span><i class="fa-regular fa-clock me-1"></i> ${item.created_at || ''}</span>
-                        ${isUnread ? `<button type="button" class="btn-mark-read" data-id="${item.id}" style="background:none; border:none; color:#0066CC; font-weight:700; cursor:pointer; font-size:0.78rem;"><i class="fa-solid fa-check me-1"></i>Đánh dấu đã đọc</button>` : ''}
-                      </div>
+    function renderNotifications(data) {
+      if (data.status === 'success') {
+        const count = data.unread_count || 0;
+        if (headerNotifBadge) {
+          headerNotifBadge.textContent = count;
+          headerNotifBadge.style.display = count > 0 ? 'flex' : 'none';
+        }
+        if (userDropdownNotifBadge) {
+          userDropdownNotifBadge.textContent = count;
+          userDropdownNotifBadge.style.display = count > 0 ? 'inline-block' : 'none';
+        }
+
+        if (customerNotifList) {
+          if (data.data && data.data.length > 0) {
+            let html = '';
+            data.data.forEach(item => {
+              const isUnread = item.da_doc == 0;
+              const iconMap = {
+                'he_thong': 'fa-circle-info text-primary',
+                'khuyen_mai': 'fa-gift text-warning',
+                'don_hang': 'fa-box text-success'
+              };
+              const iconClass = iconMap[item.loai] || 'fa-bell text-primary';
+
+              html += `
+                <div style="background:${isUnread ? '#F0F9FF' : '#F8FAFC'}; border:1px solid ${isUnread ? '#BAE6FD' : '#E2E8F0'}; border-left:4px solid ${isUnread ? '#0066CC' : '#94A3B8'}; padding:16px; border-radius:12px; transition:0.2s;">
+                  <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:6px;">
+                    <div style="font-weight:800; color:#0F172A; font-size:0.98rem; display:flex; align-items:center; gap:8px;">
+                      <i class="fa-solid ${iconClass}"></i> ${item.tieu_de || 'Thông báo hệ thống'}
                     </div>
-                  `;
-                });
-                customerNotifList.innerHTML = html;
+                    ${isUnread ? '<span style="background:#0066CC; color:white; font-size:0.7rem; font-weight:800; padding:2px 8px; border-radius:10px;">MỚI</span>' : '<span style="color:#94A3B8; font-size:0.75rem;">Đã đọc</span>'}
+                  </div>
+                  <div style="color:#334155; font-size:0.9rem; line-height:1.5; margin-bottom:8px;">
+                    ${item.noi_dung ? item.noi_dung.replace(/\n/g, '<br>') : ''}
+                  </div>
+                  <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.75rem; color:#64748B;">
+                    <span><i class="fa-regular fa-clock me-1"></i> ${item.created_at || ''}</span>
+                    ${isUnread ? `<button type="button" class="btn-mark-read" data-id="${item.id}" style="background:none; border:none; color:#0066CC; font-weight:700; cursor:pointer; font-size:0.78rem;"><i class="fa-solid fa-check me-1"></i>Đánh dấu đã đọc</button>` : ''}
+                  </div>
+                </div>
+              `;
+            });
+            customerNotifList.innerHTML = html;
 
-                document.querySelectorAll('.btn-mark-read').forEach(btn => {
-                  btn.addEventListener('click', function(e) {
-                    e.stopPropagation();
-                    const notifId = this.getAttribute('data-id');
-                    const formData = new FormData();
-                    formData.append('id', notifId);
-                    fetch('../backend/api/get_notifications.php?action=mark_read', { method: 'POST', body: formData })
-                      .then(() => fetchCustomerNotifs());
-                  });
-                });
-              } else {
-                customerNotifList.innerHTML = '<div style="text-align:center; color:#64748B; padding:40px 10px;"><i class="fa-solid fa-bell-slash fa-3x mb-3 text-muted"></i><p style="font-size:0.95rem; margin:0;">Bạn chưa có thông báo nào từ hệ thống.</p></div>';
-              }
-            }
+            document.querySelectorAll('.btn-mark-read').forEach(btn => {
+              btn.addEventListener('click', function(e) {
+                e.stopPropagation();
+                const notifId = this.getAttribute('data-id');
+                const formData = new FormData();
+                formData.append('id', notifId);
+                fetch(API_BASE + '/notifications?action=mark_read', { method: 'POST', body: formData })
+                  .then(() => fetchCustomerNotifs());
+              });
+            });
+          } else {
+            customerNotifList.innerHTML = '<div style="text-align:center; color:#64748B; padding:40px 10px;"><i class="fa-solid fa-bell-slash fa-3x mb-3 text-muted"></i><p style="font-size:0.95rem; margin:0;">Bạn chưa có thông báo nào từ hệ thống.</p></div>';
           }
-        })
-        .catch(_e => {});
+        }
+      }
     }
 
     openUserNotifBtn?.addEventListener('click', () => openCustomerNotifModalFunc());
@@ -1114,7 +1156,7 @@
           } catch (_e) {}
         }
       }
-      fetch('../backend/api/get_notifications.php?action=mark_all_read' + queryStr, { method: 'POST' })
+      fetch(API_BASE + '/notifications?action=mark_all_read' + queryStr, { method: 'POST' })
         .then(res => res.json())
         .then(() => fetchCustomerNotifs())
         .catch(_e => {});
@@ -1526,7 +1568,6 @@
   }
 
   /* ---- Product Detail & Hardware Specs Tab Modal Handler ---- */
-  /* ---- Product Detail & Hardware Specs Tab Modal Handler ---- */
   function initProductDetailModal() {
     const modal           = document.getElementById('productDetailModal');
     const closeBtnX       = document.getElementById('closeProductDetailModal');
@@ -1861,6 +1902,7 @@
     closeBtnX?.addEventListener('click', closeModal);
     cancelBtn?.addEventListener('click', closeModal);
 
+    // ---- SỬA: Gửi đánh giá qua API Node.js ----
     form?.addEventListener('submit', async (e) => {
       e.preventDefault();
 
@@ -1890,15 +1932,21 @@
       const content = (document.getElementById('reviewContent')?.value || '').trim();
 
       try {
-        const formData = new FormData();
-        formData.append('name', name);
-        formData.append('company', company);
-        formData.append('service', service);
-        formData.append('rating', rating);
-        formData.append('title', title);
-        formData.append('content', content);
+        const payload = {
+          name: name,
+          company: company,
+          service: service,
+          rating: Number(rating),
+          title: title,
+          content: content
+        };
 
-        const res = await fetch('../backend/api/submit_review.php', { method: 'POST', body: formData });
+        const res = await fetch(API_BASE + '/content/testimonials', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        
         const data = await res.json();
 
         if (data.status === 'success') {
@@ -1907,11 +1955,10 @@
             alertBox.style.background = '#F0FDF4';
             alertBox.style.color = '#166534';
             alertBox.style.border = '1px solid #BBF7D0';
-            alertBox.innerHTML = '<i class="fa-solid fa-circle-check me-2"></i>' + data.message;
+            alertBox.innerHTML = '<i class="fa-solid fa-circle-check me-2"></i> ' + (data.message || 'Cảm ơn bạn! Đánh giá đã được ghi nhận.');
           }
           form.reset();
 
-          // 🟢 CẬP NHẬT TRỰC TIẾP LÊN GIAO DIỆN KHÔNG CẦN F5 / LOAD LẠI TRANG
           if (typeof loadTestimonialsFromApi === 'function') {
             await loadTestimonialsFromApi();
           }
@@ -1946,7 +1993,7 @@
       }
     });
 
-    // 🟢 HÀM XÓA ĐÁNH GIÁ CỦA CHÍNH KHÁCH HÀNG (LIVE REMOVAL)
+    // ---- SỬA: Xóa đánh giá qua API Node.js ----
     window.deleteCustomerReview = async function(reviewId) {
       if (!reviewId) return;
 
@@ -1963,10 +2010,12 @@
       if (!confirm('🗑️ Bạn có chắc chắn muốn xóa nhận xét này không? Thao tác này không thể hoàn tác.')) return;
 
       try {
-        const res = await fetch('../backend/api/delete_review.php', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ id: reviewId, user: currentUser })
+        const res = await fetch(API_BASE + '/content/testimonials/' + reviewId, {
+          method: 'DELETE',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer ' + (window.VNVDApi ? window.VNVDApi.getToken() : '')
+          }
         });
         const data = await res.json();
 
@@ -2000,11 +2049,11 @@
       }
     };
 
-    // Tải danh sách đánh giá đối tác từ API và đồng bộ câu trả lời phản hồi của Admin
+    // ---- SỬA: Tải danh sách đánh giá từ API Node.js ----
     async function loadTestimonialsFromApi() {
       if (!testiGrid) return;
       try {
-        const res = await fetch('../backend/api/testimonials.php');
+        const res = await fetch(API_BASE + '/content/testimonials');
         const json = await res.json();
         if (json.status === 'success' && Array.isArray(json.data) && json.data.length > 0) {
           const currentUser = (window.VNVDAuth && typeof window.VNVDAuth.getCurrentUser === 'function' && window.VNVDAuth.getCurrentUser()) ||
@@ -2108,7 +2157,7 @@
 
     try {
       if (id) {
-        const res = await fetch('../backend/api/testimonials.php');
+        const res = await fetch(API_BASE + '/content/testimonials');
         const json = await res.json();
         if (json.status === 'success' && Array.isArray(json.data)) {
           const found = json.data.find(item => String(item.id) === String(id));

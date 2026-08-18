@@ -21,11 +21,9 @@ document.addEventListener('DOMContentLoaded', () => {
   const history = [];
   const MAX_HISTORY = 20;
 
-  // Frontend (PHP) và API Node.js thường chạy trên 2 cổng khác nhau (xem giải
-  // thích chi tiết trong api.js) — tự nhận diện đúng cổng của API thay vì hard-code.
-  const API_BASE = (window.location.port === '3000')
-    ? '' : `${window.location.protocol}//${window.location.hostname}:3000`;
-  const API_ENDPOINT = API_BASE + '/api/chat';
+  // ---- SỬA: Dùng API base từ VNVDApi (Render) ----
+  const API_BASE = window.VNVDApi ? window.VNVDApi.baseUrl : 'https://vnpt-internweb.onrender.com/api';
+  const API_ENDPOINT = API_BASE + '/chat';
 
   function nowLabel() {
     return new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
@@ -159,7 +157,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   async function fetchAIReply(userText) {
-    // 1) Thử fetch tới Node.js API (Cổng 3000)
+    // 1) Thử fetch tới Node.js API (Render)
     try {
       const res = await fetch(API_ENDPOINT, {
         method: 'POST',
@@ -174,22 +172,7 @@ document.addEventListener('DOMContentLoaded', () => {
       // Ignore node backend offline
     }
 
-    // 2) Thử fetch tới PHP API (Cổng 8080 / Apache)
-    try {
-      const phpRes = await fetch('../backend/api/chat.php', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: userText, history }),
-      });
-      const phpData = await phpRes.json().catch(() => ({}));
-      if (phpRes.ok && phpData?.reply) {
-        return phpData.reply;
-      }
-    } catch (_err) {
-      // Ignore php backend error
-    }
-
-    // 3) Fallback trực tiếp sang Smart AI Engine Javascript tại Frontend
+    // 2) Fallback trực tiếp sang Smart AI Engine Javascript tại Frontend
     return getSmartLocalAIReply(userText);
   }
 

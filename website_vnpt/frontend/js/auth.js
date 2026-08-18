@@ -103,7 +103,6 @@ window.closeAllAuthModals = function() {
 
   /* ---- Backend availability ---- */
   const Api = window.VNVDApi || null;
-  // true nếu đã dò được backend sống. Nếu chưa dò xong, chờ tối đa ~2.5s.
   async function backendReady() {
     if (!Api) return false;
     if (Api.available === null) {
@@ -124,7 +123,6 @@ window.closeAllAuthModals = function() {
       return;
     }
 
-    // Fallback toast UI nếu chưa có DOM #toast
     let dynamicToast = document.getElementById('vnvdDynamicToast');
     if (!dynamicToast) {
       dynamicToast = document.createElement('div');
@@ -160,7 +158,7 @@ window.closeAllAuthModals = function() {
     document.querySelectorAll('.auth-input-wrap input.error').forEach(el => el.classList.remove('error'));
   }
 
-  /* ---- localStorage helpers (dùng cho fallback OFFLINE + lưu user hiện tại) ---- */
+  /* ---- localStorage helpers ---- */
   function getUsers() {
     try { return JSON.parse(localStorage.getItem('vnvd_users') || '[]'); }
     catch { return []; }
@@ -523,8 +521,6 @@ window.closeAllAuthModals = function() {
     };
     const succeed = (user, token) => {
       finish();
-      // Đăng ký xong mặc định "ghi nhớ" luôn — người dùng vừa tạo tài khoản mới,
-      // không có lý do gì bắt họ đăng nhập lại ngay khi đóng trình duyệt.
       if (token && Api) Api.setToken(token, true);
       setCurrentUser(user, true);
       updateAuthUI();
@@ -674,17 +670,13 @@ window.closeAllAuthModals = function() {
 
   async function handleSocialSuccess(token, user, providerLabel, rawProfileUrl = null) {
     if (Api && typeof Api.setToken === 'function') Api.setToken(token, true);
-    
-    // Đè ảnh avatar xịn từ MXH vào đối tượng user
     if (rawProfileUrl) {
       user.avatar = rawProfileUrl;
       user.hinh_anh_url = rawProfileUrl;
       user.provider = providerLabel.toLowerCase();
     }
-    
     setCurrentUser(user, true);
     localStorage.setItem('vnvd_login_signal', Date.now().toString());
-    
     updateAuthUI();
     closeAllModals();
     showToast(`Chào mừng ${user.firstName || user.email || 'bạn'} đã đăng nhập bằng ${providerLabel}! 🎉`);
@@ -693,27 +685,17 @@ window.closeAllAuthModals = function() {
     }
   }
 
-  // API Đẩy thông tin sang Backend PHP MySQL (hoặc Node.js API)
+  // API Đẩy thông tin sang Backend Node.js (Render) – không còn gọi PHP
   async function sendSocialAuthToBackend(payload, providerName) {
+    const nodeEndpoint = window.VNVDApi ? `${window.VNVDApi.baseUrl}/auth/social` : 'https://vnpt-internweb.onrender.com/api/auth/social';
+
     try {
-      const phpEndpoint = '../backend/api/social_login.php';
-      const nodeEndpoint = (typeof window.VNVDApi !== 'undefined' && window.VNVDApi.baseUrl) 
-                           ? `${window.VNVDApi.baseUrl}/auth/social`
-                           : 'http://127.0.0.1:3000/api/auth/social';
-
-      let targetUrl = phpEndpoint;
-      if (Api && typeof Api.available === 'boolean' && Api.available && window.VNVDApi.baseUrl) {
-        targetUrl = nodeEndpoint;
-      }
-
-      const res = await fetch(targetUrl, {
+      const res = await fetch(nodeEndpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
       });
-      
       const data = await res.json();
-      
       if (res.ok && (data.status === 'success' || data.success)) {
         const userObj = data.user || data;
         const tokenStr = data.token || ('token_social_' + Date.now());
@@ -755,13 +737,11 @@ window.closeAllAuthModals = function() {
             }
             showToast('Đang kết nối hệ thống Google...', false);
             try {
-              // Lấy ảnh và thông tin chi tiết từ Google API
               const res = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
                 headers: { Authorization: `Bearer ${response.access_token}` }
               });
               const profile = await res.json();
               const avatarUrl = profile.picture || '';
-
               const payload = {
                 provider: 'google',
                 email: profile.email,
@@ -938,8 +918,6 @@ window.closeAllAuthModals = function() {
 
   setTimeout(initGoogleOAuth, 1000);
 
-
-
   /* ---- Keyboard: Escape closes modals ---- */
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') closeAllModals();
@@ -989,11 +967,16 @@ window.closeAllAuthModals = function() {
     const latestUser = getCurrentUser();
     if (latestUser && latestUser.email) {
       try {
-        const res = await fetch('../backend/api/update_profile.php?action=get&email=' + encodeURIComponent(latestUser.email));
-        const data = await res.json();
-        if (data.status === 'success' && data.user) {
-          const merged = { ...latestUser, ...data.user };
-          setCurrentUser(merged, true);
+        // Gọi API cập nhật profile qua Node.js thay vì PHP
+        const meRes = await fetch(window.VNVDApi.baseUrl + '/auth/me', {
+          headers: { Authorization: 'Bearer ' + (Api.getToken() || '') }
+        });
+        if (meRes.ok) {
+          const meData = await meRes.json();
+          if (meData.user) {
+            const merged = { ...latestUser, ...meData.user };
+            setCurrentUser(merged, true);
+          }
         }
       } catch (_e) {}
     }
@@ -1064,7 +1047,7 @@ window.closeAllAuthModals = function() {
     });
   }
 
-  // Bước 1: Gửi OTP
+  // Bước 1: Gửi OTP – vẫn gọi PHP (có thể thay bằng Node.js sau)
   const forgotSendForm = document.getElementById('forgotSendForm');
   if (forgotSendForm) {
     forgotSendForm.addEventListener('submit', async (e) => {
@@ -1077,7 +1060,8 @@ window.closeAllAuthModals = function() {
       btn.innerHTML = '<span>Đang gửi mã...</span>';
 
       try {
-        const res = await fetch('../backend/api/forgot_password.php', {
+        // Giữ nguyên gọi PHP (có thể đặt trên InfinityFree)
+        const res = await fetch('../api/forgot_password.php', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ action: 'send_otp', email: email, type: 'frontend' })
@@ -1110,7 +1094,7 @@ window.closeAllAuthModals = function() {
     });
   }
 
-  // Bước 2: Xác thực OTP
+  // Bước 2: Xác thực OTP – cũng gọi PHP
   const forgotVerifyForm = document.getElementById('forgotVerifyForm');
   if (forgotVerifyForm) {
     forgotVerifyForm.addEventListener('submit', async (e) => {
@@ -1123,7 +1107,7 @@ window.closeAllAuthModals = function() {
       btn.innerHTML = '<span>Đang xác nhận...</span>';
 
       try {
-        const res = await fetch('../backend/api/forgot_password.php', {
+        const res = await fetch('../api/forgot_password.php', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ action: 'verify_otp', email: currentFgEmail, otp: otp })
@@ -1149,7 +1133,7 @@ window.closeAllAuthModals = function() {
     });
   }
 
-  // Bước 3: Đổi mật khẩu
+  // Bước 3: Đổi mật khẩu – gọi PHP
   const forgotResetForm = document.getElementById('forgotResetForm');
   if (forgotResetForm) {
     forgotResetForm.addEventListener('submit', async (e) => {
@@ -1168,7 +1152,7 @@ window.closeAllAuthModals = function() {
       btn.innerHTML = '<span>Đang lưu mật khẩu...</span>';
 
       try {
-        const res = await fetch('../backend/api/forgot_password.php', {
+        const res = await fetch('../api/forgot_password.php', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
